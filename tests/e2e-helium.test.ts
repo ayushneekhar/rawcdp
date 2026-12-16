@@ -35,6 +35,8 @@ suite("Live Browser E2E (Isolated Temp Profile, Zero Runtime.enable)", () => {
   const expectedDownloadSha = createHash("sha256").update(downloadBytes).digest("hex");
 
   beforeAll(async () => {
+    // Avoid blocking headless isolated temp profiles on a locked Linux desktop keyring.
+    process.env.HELIUM_PILOT_PASSWORD_STORE ??= "basic";
     // Secondary origin for true cross-origin OOPIF testing
     oopifSrv = Bun.serve({
       port: 0,

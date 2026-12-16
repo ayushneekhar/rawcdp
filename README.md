@@ -130,7 +130,11 @@ systemctl --user enable --now helium-pilot.service
 bun install        # installs TypeScript devDependencies only (0 runtime deps)
 bun run typecheck  # strict tsc --noEmit
 bun run build      # builds dist/main.js, dist/index.js, and dist/*.d.ts
-bun test           # runs unit + mock-CDP + live isolated-profile browser E2E tests
+bun test           # runs all test files (unit + live isolated-profile E2E)
+bun run test       # fast default: runs unit + mock-CDP tests (~50 ms, no browser launch)
+bun run test:unit  # runs the 5 unit / mock-CDP test files (~50 ms)
+bun run test:e2e   # runs tests/e2e-helium.test.ts against an isolated browser profile
+bun run test:all   # runs both unit and live browser E2E suites
 ```
 
 ## License
