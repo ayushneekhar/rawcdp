@@ -1,0 +1,34 @@
+# Portable systemd user unit template for helium-pilot
+# Install:
+#   mkdir -p ~/.config/systemd/user
+#   cp examples/helium-pilot.service ~/.config/systemd/user/
+#   # Adjust ExecStart path and --user-data-dir if pointing to an existing profile
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now helium-pilot.service
+
+[Unit]
+Description=helium-pilot shared stealth CDP browser daemon & Streamable HTTP MCP server
+After=graphical-session.target network-online.target
+
+[Service]
+Type=simple
+# Replace with `which bun` + path to helium-pilot (or global `helium-pilot` binary)
+ExecStart=%h/.bun/bin/bun run %h/code/helium-pilot/src/main.ts daemon --port 9223 --transport pipe --idle-timeout 180
+Restart=on-failure
+RestartSec=2
+
+# Optional overrides (uncomment as needed):
+# Environment=HELIUM_PILOT_BROWSER=auto
+# Environment=HELIUM_PILOT_USER_DATA_DIR=%h/.config/helium-pilot/profile
+# Environment=HELIUM_PILOT_MODE=gui
+# Environment=HELIUM_PILOT_DOWNLOAD_DIR=%h/Downloads/helium-pilot
+# Environment=HELIUM_PILOT_SECRET_DIRS=%t
+
+# Inherit Wayland/X11/D-Bus from graphical user session
+PassEnvironment=WAYLAND_DISPLAY DISPLAY XDG_RUNTIME_DIR DBUS_SESSION_BUS_ADDRESS
+
+# Clean shutdown gives Chromium time to flush cookies via Browser.close
+TimeoutStopSec=10
+
+[Install]
+WantedBy=default.target

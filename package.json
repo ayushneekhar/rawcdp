@@ -1,0 +1,59 @@
+{
+  "name": "helium-pilot",
+  "version": "0.1.0",
+  "description": "Ultra-fast, stealth raw-CDP browser daemon, Streamable HTTP / stdio MCP server, and CLI for AI agents — zero Playwright, zero Runtime.enable.",
+  "license": "MIT",
+  "type": "module",
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "browser-automation",
+    "cdp",
+    "chromium",
+    "helium",
+    "ai-agent",
+    "stealth",
+    "webmcp",
+    "bun"
+  ],
+  "homepage": "https://github.com/helium-pilot/helium-pilot",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/helium-pilot/helium-pilot.git"
+  },
+  "engines": {
+    "bun": ">=1.2.0",
+    "node": ">=22.0.0"
+  },
+  "bin": {
+    "helium-pilot": "./dist/main.js",
+    "hp": "./dist/main.js"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "examples",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "bun build src/main.ts --outdir dist --target node --format esm --minify-whitespace --minify-syntax --sourcemap=none && bun build src/index.ts --outdir dist --target node --format esm --minify-whitespace --minify-syntax --sourcemap=none && tsc && chmod +x dist/main.js",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test",
+    "test:unit": "bun test tests/cdp-stealth.test.ts tests/secret-sandbox.test.ts tests/diff-and-pick.test.ts tests/browser-detect.test.ts tests/mcp-server.test.ts",
+    "test:e2e": "bun test tests/e2e-helium.test.ts",
+    "prepack": "bun run build"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@types/bun": "^1.4.5",
+    "typescript": "^7.0.2"
+  }
+}
