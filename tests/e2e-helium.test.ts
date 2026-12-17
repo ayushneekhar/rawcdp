@@ -31,12 +31,12 @@ suite("Live Browser E2E (Isolated Temp Profile, Zero Runtime.enable)", () => {
   let oopifSrv: ReturnType<typeof Bun.serve>;
   let lifecycle: BrowserLifecycle;
   let httpServer: RunningHttpServer;
-  const downloadBytes = Buffer.from("helium-pilot-deterministic-download-payload-2026\n", "utf8");
+  const downloadBytes = Buffer.from("rawcdp-deterministic-download-payload-2026\n", "utf8");
   const expectedDownloadSha = createHash("sha256").update(downloadBytes).digest("hex");
 
   beforeAll(async () => {
     // Avoid blocking headless isolated temp profiles on a locked Linux desktop keyring.
-    process.env.HELIUM_PILOT_PASSWORD_STORE ??= "basic";
+    process.env.RAWCDP_PASSWORD_STORE ??= "basic";
     // Secondary origin for true cross-origin OOPIF testing
     oopifSrv = Bun.serve({
       port: 0,

@@ -120,29 +120,29 @@ function configOverridesFromFlags(flags: Record<string, string | boolean>): Part
   return ov;
 }
 
-const HELP_TEXT = `helium-pilot v${PACKAGE_VERSION} (bin: helium-pilot / hp)
-Ultra-fast, stealth raw-CDP browser daemon, MCP server, and CLI (zero Playwright, zero Runtime.enable).
+const HELP_TEXT = `rawcdp v${PACKAGE_VERSION}
+Fast, stealth raw-CDP browser daemon, MCP server, and CLI (zero Playwright, zero Runtime.enable).
 
 USAGE:
-  helium-pilot daemon [options]       Run shared Streamable HTTP MCP daemon (default 127.0.0.1:9223)
-  helium-pilot mcp [options]          Stdio MCP server (auto-forwards to shared daemon if running)
-  hp act '<steps-json>' [options]     Execute compound multi-step browser actions
-  hp goto <url>                       Shortcut: navigate & return compact digest
-  hp click <target>                   Shortcut: click @eN or CSS/text target & return diff
-  hp type <target> <text>             Shortcut: type into target & return diff
-  hp inspect [options]                Inspect tab (--view digest|find|text|markdown|table|links|webmcp|screenshot)
-  hp net <list|get|clear|block>       Inspect captured XHR/fetch JSON or set --mode none|media|strict
-  hp tabs <list|open|focus|close|fanout>  Manage tabs or parallel multi-URL fanout
-  hp session <status|wake|sleep|handoff|cookies|diagnostics>
-  hp fetch <url> [--pick ...]         Tier-0 zero-browser HTTP fetch using profile cookies
-  hp doctor                           Inspect runtime, detected browsers, display & daemon health
+  rawcdp daemon [options]       Run shared Streamable HTTP MCP daemon (default 127.0.0.1:9223)
+  rawcdp mcp [options]          Stdio MCP server (auto-forwards to shared daemon if running)
+  rawcdp act '<steps-json>'     Execute compound multi-step browser actions
+  rawcdp goto <url>             Shortcut: navigate & return compact digest
+  rawcdp click <target>         Shortcut: click @eN or CSS/text target & return diff
+  rawcdp type <target> <text>   Shortcut: type into target & return diff
+  rawcdp inspect [options]      Inspect tab (--view digest|find|text|markdown|table|links|webmcp|screenshot)
+  rawcdp net <list|get|clear|block>  Inspect captured XHR/fetch JSON or set --mode none|media|strict
+  rawcdp tabs <list|open|focus|close|fanout>  Manage tabs or parallel multi-URL fanout
+  rawcdp session <status|wake|sleep|handoff|cookies|diagnostics>
+  rawcdp fetch <url> [--pick ...]  Tier-0 zero-browser HTTP fetch using profile cookies
+  rawcdp doctor                 Inspect runtime, detected browsers, display & daemon health
 
 GLOBAL OPTIONS:
-  --port <port>               Daemon HTTP port (default: 9223, env: HELIUM_PILOT_PORT)
-  --host <host>               Bind address (default: 127.0.0.1, env: HELIUM_PILOT_HOST)
-  --token <token>             Bearer auth token (default: auto-generated in ~/.config/helium-pilot/token)
+  --port <port>               Daemon HTTP port (default: 9223, env: RAWCDP_PORT)
+  --host <host>               Bind address (default: 127.0.0.1, env: RAWCDP_HOST)
+  --token <token>             Bearer auth token (default: auto-generated in ~/.config/rawcdp/token)
   --browser <path|auto>       Browser executable path or "auto" (Helium > Chrome > Chromium > Brave > Edge)
-  --user-data-dir <dir>       Chromium profile directory (env: HELIUM_PILOT_USER_DATA_DIR)
+  --user-data-dir <dir>       Chromium profile directory (env: RAWCDP_USER_DATA_DIR)
   --cdp-url <url>             Attach to an existing browser CDP URL (marks externally owned)
   --mode <gui|headless>       Browser launch mode (auto-selects gui if display present)
   --transport <pipe|ws>       CDP transport for managed launches (default: pipe / FD 3&4, zero TCP port)
@@ -199,7 +199,7 @@ async function runDaemonCommand(config: PilotConfig): Promise<void> {
   })();
 
   process.stderr.write(
-    `helium-pilot v${PACKAGE_VERSION} daemon listening on ${server.url}/mcp\n` +
+    `rawcdp v${PACKAGE_VERSION} daemon listening on ${server.url}/mcp\n` +
       `  browser:   ${detected ? `${detected.name} (${detected.path})` : config.browser}\n` +
       `  mode:      ${config.mode} | transport: ${config.cdpUrl ? `ws-attach (${config.cdpUrl})` : config.transport}\n` +
       `  profile:   ${config.userDataDir}\n` +
@@ -211,7 +211,7 @@ async function runDaemonCommand(config: PilotConfig): Promise<void> {
   const shutdown = async (signal: string) => {
     if (exiting) return;
     exiting = true;
-    process.stderr.write(`\nhelium-pilot shutting down (${signal})...\n`);
+    process.stderr.write(`\nrawcdp shutting down (${signal})...\n`);
     await server.stop().catch(() => {});
     await lifecycle.shutdown().catch(() => {});
     process.exit(0);
@@ -436,7 +436,7 @@ export async function runCli(argv: string[]): Promise<number> {
       standalone
     );
   } else {
-    process.stderr.write(`Unknown command: "${cmd}". Run "helium-pilot --help" for usage.\n`);
+    process.stderr.write(`Unknown command: "${cmd}". Run "rawcdp --help" for usage.\n`);
     return 1;
   }
 

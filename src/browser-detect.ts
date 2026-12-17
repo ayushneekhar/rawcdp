@@ -249,8 +249,8 @@ export function buildLaunchArgs(opts: BuildLaunchArgsOptions): string[] {
     args.push("--ozone-platform=wayland");
   }
 
-  if (osPlat === "linux" && process.env.HELIUM_PILOT_PASSWORD_STORE) {
-    args.push(`--password-store=${process.env.HELIUM_PILOT_PASSWORD_STORE}`);
+  if (osPlat === "linux" && process.env.RAWCDP_PASSWORD_STORE) {
+    args.push(`--password-store=${process.env.RAWCDP_PASSWORD_STORE}`);
   }
 
   // Feature flags merged cleanly into single --disable-features / --enable-features

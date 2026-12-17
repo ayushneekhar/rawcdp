@@ -1,7 +1,7 @@
 {
-  "name": "helium-pilot",
+  "name": "rawcdp",
   "version": "0.1.0",
-  "description": "Ultra-fast, stealth raw-CDP browser daemon, Streamable HTTP / stdio MCP server, and CLI for AI agents — zero Playwright, zero Runtime.enable.",
+  "description": "Fast, stealth raw-CDP browser daemon, Streamable HTTP / stdio MCP server, and CLI for AI agents — zero Playwright, zero Runtime.enable, zero runtime deps.",
   "license": "MIT",
   "type": "module",
   "keywords": [
@@ -10,24 +10,23 @@
     "browser-automation",
     "cdp",
     "chromium",
-    "helium",
+    "chrome",
     "ai-agent",
     "stealth",
     "webmcp",
     "bun"
   ],
-  "homepage": "https://github.com/helium-pilot/helium-pilot",
+  "homepage": "https://github.com/ayushneekhar/rawcdp",
   "repository": {
     "type": "git",
-    "url": "https://github.com/helium-pilot/helium-pilot.git"
+    "url": "https://github.com/ayushneekhar/rawcdp.git"
   },
   "engines": {
     "bun": ">=1.2.0",
     "node": ">=22.0.0"
   },
   "bin": {
-    "helium-pilot": "./dist/main.js",
-    "hp": "./dist/main.js"
+    "rawcdp": "./dist/main.js"
   },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

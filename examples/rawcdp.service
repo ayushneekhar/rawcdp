@@ -1,0 +1,29 @@
+# Portable systemd user unit template for rawcdp
+# Install:
+#   mkdir -p ~/.config/systemd/user
+#   cp examples/rawcdp.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now rawcdp.service
+
+[Unit]
+Description=rawcdp shared stealth CDP browser daemon & Streamable HTTP MCP server
+After=graphical-session.target network-online.target
+
+[Service]
+Type=simple
+ExecStart=%h/.bun/bin/bun run %h/code/rawcdp/dist/main.js daemon --port 9223 --transport pipe --idle-timeout 180
+Restart=on-failure
+RestartSec=2
+
+# Optional overrides:
+# Environment=RAWCDP_BROWSER=auto
+# Environment=RAWCDP_USER_DATA_DIR=%h/.config/rawcdp/profile
+# Environment=RAWCDP_MODE=gui
+# Environment=RAWCDP_DOWNLOAD_DIR=%h/Downloads/rawcdp
+# Environment=RAWCDP_SECRET_DIRS=%t
+
+PassEnvironment=WAYLAND_DISPLAY DISPLAY XDG_RUNTIME_DIR DBUS_SESSION_BUS_ADDRESS
+TimeoutStopSec=10
+
+[Install]
+WantedBy=default.target

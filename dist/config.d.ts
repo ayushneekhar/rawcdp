@@ -1,0 +1,34 @@
+export type BrowserMode = "gui" | "headless";
+export type TransportMode = "pipe" | "ws";
+export interface PilotConfig {
+    host: string;
+    port: number;
+    allowRemote: boolean;
+    token: string;
+    tokenFile: string;
+    browser: string;
+    userDataDir: string;
+    cdpUrl?: string;
+    attachPort: number;
+    mode: BrowserMode;
+    transport: TransportMode;
+    wsPort: number;
+    idleTimeoutSec: number;
+    maxTabs: number;
+    downloadDir: string;
+    secretDirs: string[];
+    disableHeliumNoise: boolean;
+    enableWebMCP: boolean;
+    splitClientHello: boolean;
+    enableFetchTool: boolean;
+    autoDaemon: boolean;
+    debug: boolean;
+}
+export declare function getConfigDir(): string;
+export declare function getCacheDir(): string;
+export declare function hasGuiDisplay(): boolean;
+export declare function defaultSecretDirs(): string[];
+export declare function loadOrCreateToken(tokenFile: string, explicitToken?: string): string;
+export declare function readExistingToken(tokenFile: string, explicitToken?: string): string | undefined;
+export declare function isLoopbackHost(host: string): boolean;
+export declare function resolveConfig(overrides?: Partial<PilotConfig>, createToken?: boolean): PilotConfig;

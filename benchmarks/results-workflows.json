@@ -1,0 +1,95 @@
+{
+  "helium-pilot": {
+    "hnBrowseAndClick": {
+      "turns": 1,
+      "ms": 2126,
+      "bytes": 5977,
+      "approxTokens": 1494,
+      "ok": true
+    },
+    "fanout3Sites": {
+      "turns": 1,
+      "ms": 839,
+      "bytes": 4664,
+      "approxTokens": 1166,
+      "ok": true
+    },
+    "spaSearchAndCart": {
+      "turns": 1,
+      "ms": 895,
+      "bytes": 1104,
+      "approxTokens": 276,
+      "ok": true
+    }
+  },
+  "@playwright/mcp": {
+    "hnBrowseAndClick": {
+      "turns": 4,
+      "ms": 2332,
+      "bytes": 97652,
+      "approxTokens": 24413,
+      "ok": true,
+      "offloaded": true
+    },
+    "fanout3Sites": {
+      "turns": 6,
+      "ms": 1478,
+      "bytes": 259099,
+      "approxTokens": 64775,
+      "ok": true
+    },
+    "spaSearchAndCart": {
+      "turns": 8,
+      "ms": 1734,
+      "bytes": 20913,
+      "approxTokens": 5228,
+      "ok": true
+    }
+  },
+  "chrome-devtools-mcp": {
+    "hnBrowseAndClick": {
+      "turns": 4,
+      "ms": 2052,
+      "bytes": 55427,
+      "approxTokens": 13857,
+      "ok": true
+    },
+    "fanout3Sites": {
+      "turns": 6,
+      "ms": 1768,
+      "bytes": 107143,
+      "approxTokens": 26786,
+      "ok": true
+    },
+    "spaSearchAndCart": {
+      "turns": 7,
+      "ms": 984,
+      "bytes": 12807,
+      "approxTokens": 3202,
+      "ok": true
+    }
+  },
+  "agent-browser": {
+    "hnBrowseAndClick": {
+      "turns": 4,
+      "ms": 1896,
+      "bytes": 37743,
+      "approxTokens": 9436,
+      "ok": true
+    },
+    "fanout3Sites": {
+      "turns": 6,
+      "ms": 1197,
+      "bytes": 30410,
+      "approxTokens": 7603,
+      "ok": true
+    },
+    "spaSearchAndCart": {
+      "turns": 7,
+      "ms": 293,
+      "bytes": 5923,
+      "approxTokens": 1481,
+      "ok": true
+    }
+  }
+}

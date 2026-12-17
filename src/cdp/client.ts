@@ -8,7 +8,7 @@ import type { CdpTransport } from "./transport.ts";
 export class StealthViolationError extends Error {
   constructor(method: string) {
     super(
-      `HARD STEALTH INVARIANT VIOLATION: CDP method "${method}" is strictly forbidden in helium-pilot. ` +
+      `HARD STEALTH INVARIANT VIOLATION: CDP method "${method}" is strictly forbidden in rawcdp. ` +
         `Use Page.createIsolatedWorld + Runtime.evaluate(contextId) instead.`
     );
     this.name = "StealthViolationError";

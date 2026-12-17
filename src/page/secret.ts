@@ -139,7 +139,7 @@ export function readSandboxedSecretFile(secretFile: string, allowlistedDirs: str
 
 /**
  * Validates `save_to` output paths against allowed output directories
- * (`downloadDir`, `/tmp`, `os.tmpdir()`, `$HELIUM_PILOT_OUTPUT_DIRS`) so a prompt-injected
+ * (`downloadDir`, `/tmp`, `os.tmpdir()`, `$RAWCDP_OUTPUT_DIRS`) so a prompt-injected
  * page can never overwrite arbitrary dotfiles or SSH keys.
  */
 export function validateOutputPath(filePath: string, allowedDirs: string[]): string {
@@ -149,7 +149,7 @@ export function validateOutputPath(filePath: string, allowedDirs: string[]): str
   const abs = resolve(filePath);
   const parent = dirname(abs);
 
-  const extra = (process.env.HELIUM_PILOT_OUTPUT_DIRS ?? "")
+  const extra = (process.env.RAWCDP_OUTPUT_DIRS ?? "")
     .split(platform() === "win32" ? ";" : ":")
     .filter(Boolean);
   const roots = [...new Set([...allowedDirs, tmpdir(), "/tmp", ...extra])];

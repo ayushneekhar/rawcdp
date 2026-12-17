@@ -1,0 +1,264 @@
+{
+  "meta": {
+    "date": "2026-12-17T08:59:10.524Z",
+    "chrome": "Google Chrome 158.0.8127.88",
+    "bun": "1.4.3",
+    "node": "v22.22.1"
+  },
+  "schemaTax": {
+    "helium-pilot": {
+      "toolCount": 5,
+      "bytes": 3309,
+      "approxTokens": 827,
+      "tools": [
+        "browser_act",
+        "browser_inspect",
+        "browser_net",
+        "browser_tabs",
+        "browser_session"
+      ]
+    },
+    "@playwright/mcp": {
+      "toolCount": 25,
+      "bytes": 21838,
+      "approxTokens": 5460,
+      "tools": [
+        "browser_close",
+        "browser_resize",
+        "browser_console_messages",
+        "browser_handle_dialog",
+        "browser_emulate_media",
+        "browser_evaluate",
+        "browser_file_upload",
+        "browser_drop",
+        "browser_find",
+        "browser_fill_form",
+        "browser_press_key",
+        "browser_type",
+        "browser_navigate",
+        "browser_navigate_back",
+        "browser_network_requests",
+        "browser_network_request",
+        "browser_run_code_unsafe",
+        "browser_take_screenshot",
+        "browser_snapshot",
+        "browser_click",
+        "browser_drag",
+        "browser_hover",
+        "browser_select_option",
+        "browser_tabs",
+        "browser_wait_for"
+      ]
+    },
+    "chrome-devtools-mcp": {
+      "toolCount": 37,
+      "bytes": 33659,
+      "approxTokens": 8415,
+      "tools": [
+        "click",
+        "close_page",
+        "drag",
+        "emulate",
+        "evaluate_script",
+        "fill",
+        "fill_form",
+        "get_console_message",
+        "get_css_styles",
+        "get_devtools_comments",
+        "get_network_request",
+        "handle_dialog",
+        "hover",
+        "lighthouse_audit",
+        "list_console_messages",
+        "list_network_requests",
+        "list_pages",
+        "navigate_page",
+        "new_page",
+        "open_devtools",
+        "performance_analyze_insight",
+        "performance_start_trace",
+        "performance_stop_trace",
+        "press_key",
+        "resize_page",
+        "resolve_devtools_comment",
+        "reveal_in_devtools",
+        "screencast_start",
+        "screencast_stop",
+        "select_page",
+        "set_logpoints",
+        "take_heapsnapshot",
+        "take_screenshot",
+        "take_snapshot",
+        "type_text",
+        "upload_file",
+        "wait_for"
+      ]
+    },
+    "agent-browser": {
+      "toolCount": 0,
+      "note": "CLI-only (no MCP); core skill prompt size measured",
+      "bytes": 20439,
+      "approxTokens": 5110
+    }
+  },
+  "idleRam": {
+    "helium-pilot (shared HTTP daemon, 5 sessions)": {
+      "processes": 1,
+      "pssMb": 14.4
+    },
+    "helium-pilot (1 daemon + 5 stdio shims)": {
+      "processes": 6,
+      "pssMb": 58.8
+    },
+    "@playwright/mcp (5 stdio servers)": {
+      "processes": 5,
+      "pssMb": 378.7
+    },
+    "chrome-devtools-mcp (5 stdio servers)": {
+      "processes": 5,
+      "pssMb": 226.2
+    }
+  },
+  "liveBench": {
+    "helium-pilot": {
+      "coldWakePlusGotoMs": 1516,
+      "sleepMs": 82.3,
+      "stealth": {
+        "webdriverFalse": true,
+        "runtimeEnableTrapFalse": true,
+        "rawSnippet": "{\"content\":[{\"type\":\"text\",\"text\":\"# Stealth Probe | http://127.0.0.1:32925/stealth\\n\\nStealth Probe\\n {\\\"webdriver\\\":false,\\\"runtimeEnableTrap\\\":false,\\\"userAgent\\\":\\\"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36\\\"}\"}]}"
+      },
+      "wikiSnapshot": {
+        "medianMs": 17.4,
+        "allMs": [
+          16.7,
+          17.4,
+          19.2
+        ],
+        "bytes": 6029,
+        "approxTokens": 1507
+      },
+      "spaClickUpdate": {
+        "ms": 240.5,
+        "bytes": 158,
+        "approxTokens": 40,
+        "preview": "OK [1/1] click button \"Add #1 to cart\" (225ms) (total 225ms, tab=233385508E2261EB25436FC94E125791)\nDIFF (+0 -0 ~1, 121 unchanged):\n~ @e3 button \"Added #1 (1)\""
+      },
+      "spa4StepFlow": {
+        "turns": 1,
+        "ms": 706,
+        "bytes": 4499,
+        "approxTokens": 1125,
+        "preview": "OK [5/5] goto http://127.0.0.1:32925/spa (148ms) -> type searchbox \"Search products\" (313ms) -> click button \"Search\" (238ms) -> wait_net #1 200 (0ms) -> capture_net //api/search/ (1ms) (total 700ms, tab=233385508E2261EB25436FC94E125791)\nNET [#1 200 GET http:/"
+      }
+    },
+    "@playwright/mcp": {
+      "coldWakePlusGotoMs": 381,
+      "stealth": {
+        "webdriverFalse": false,
+        "runtimeEnableTrapFalse": false,
+        "rawSnippet": "{\"content\":[{\"type\":\"text\",\"text\":\"### Page\\n- Page URL: http://127.0.0.1:32925/stealth\\n- Page Title: Stealth Probe\\n### Snapshot r1\\n```yaml\\n- main [ref=e2]:\\n  - heading \\\"Stealth Probe\\\" [level=1] [ref=e3]\\n  - generic [ref=e4]: \\\"{\\\\\\\"webdriver\\\\\\\":false,\\\\\\\"runtimeEnableTrap\\\\\\\":false,\\\\\\\"userAgent\\\\\\\":\\\\\\\"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome"
+      },
+      "wikiSnapshot": {
+        "medianMs": 552.6,
+        "allMs": [
+          377.3,
+          552.6,
+          689.2
+        ],
+        "bytes": 504002,
+        "approxTokens": 126001
+      },
+      "spaClickUpdate": {
+        "ms": 0,
+        "bytes": 0,
+        "approxTokens": 0,
+        "foundRef": false
+      },
+      "spa4StepFlow": {
+        "turns": 1,
+        "ms": 93.5,
+        "bytes": 234,
+        "approxTokens": 59
+      }
+    },
+    "chrome-devtools-mcp": {
+      "coldWakePlusGotoMs": 3646,
+      "stealth": {
+        "webdriverFalse": false,
+        "runtimeEnableTrapFalse": true,
+        "rawSnippet": "{\"content\":[{\"type\":\"text\",\"text\":\"## Latest page snapshot\\nuid=1_0 RootWebArea \\\"Stealth Probe\\\" url=\\\"http://127.0.0.1:32925/stealth\\\"\\n  uid=1_1 main\\n    uid=1_2 heading \\\"Stealth Probe\\\" level=\\\"1\\\"\\n    uid=1_3 \\\"{\\\"webdriver\\\":true,\\\"runtimeEnableTrap\\\":false,\\\"userAgent\\\":\\\"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36\\\"}\\\"\\n\""
+      },
+      "wikiSnapshot": {
+        "medianMs": 865,
+        "allMs": [
+          797.1,
+          865,
+          1106.4
+        ],
+        "bytes": 468393,
+        "approxTokens": 117098
+      },
+      "spaClickUpdate": {
+        "ms": 272.3,
+        "bytes": 35,
+        "approxTokens": 9,
+        "foundRef": true
+      },
+      "spa4StepFlow": {
+        "turns": 5,
+        "ms": 695.5,
+        "bytes": 13049,
+        "approxTokens": 3262
+      }
+    },
+    "agent-browser": {
+      "coldWakePlusGotoMs": 440,
+      "stealth": {
+        "webdriverFalse": false,
+        "runtimeEnableTrapFalse": true,
+        "rawSnippet": "{\"webdriver\":true,\"runtimeEnableTrap\":false,\"userAgent\":\"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36\"}\n"
+      },
+      "wikiSnapshot": {
+        "medianMs": 811.4,
+        "allMs": [
+          802.5,
+          811.4,
+          984.4
+        ],
+        "bytes": 114243,
+        "approxTokens": 28561
+      },
+      "spaClickUpdate": {
+        "ms": 115.2,
+        "bytes": 4907,
+        "approxTokens": 1227,
+        "foundRef": true
+      },
+      "spa4StepFlow": {
+        "turns": 5,
+        "ms": 215.1,
+        "bytes": 5648,
+        "approxTokens": 1412
+      }
+    }
+  },
+  "footprint": {
+    "helium-pilot": {
+      "runtimeDeps": 0,
+      "distMb": 0.38
+    },
+    "@playwright/mcp": {
+      "directDeps": 2,
+      "pkgPlusPlaywrightMb": 18.47
+    },
+    "chrome-devtools-mcp": {
+      "directDeps": 0,
+      "pkgMb": 11.04
+    },
+    "agent-browser": {
+      "directDeps": 0,
+      "pkgMb": 25.18
+    }
+  }
+}

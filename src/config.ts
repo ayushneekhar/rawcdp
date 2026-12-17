@@ -34,23 +34,23 @@ export interface PilotConfig {
 export function getConfigDir(): string {
   const xdg = process.env.XDG_CONFIG_HOME;
   if (xdg && xdg.trim().length > 0) {
-    return join(xdg, "helium-pilot");
+    return join(xdg, "rawcdp");
   }
   if (platform() === "darwin") {
-    return join(homedir(), "Library", "Application Support", "helium-pilot");
+    return join(homedir(), "Library", "Application Support", "rawcdp");
   }
-  return join(homedir(), ".config", "helium-pilot");
+  return join(homedir(), ".config", "rawcdp");
 }
 
 export function getCacheDir(): string {
   const xdg = process.env.XDG_CACHE_HOME;
   if (xdg && xdg.trim().length > 0) {
-    return join(xdg, "helium-pilot");
+    return join(xdg, "rawcdp");
   }
   if (platform() === "darwin") {
-    return join(homedir(), "Library", "Caches", "helium-pilot");
+    return join(homedir(), "Library", "Caches", "rawcdp");
   }
-  return join(homedir(), ".cache", "helium-pilot");
+  return join(homedir(), ".cache", "rawcdp");
 }
 
 export function hasGuiDisplay(): boolean {
@@ -68,7 +68,7 @@ export function defaultSecretDirs(): string[] {
   add(tmpdir());
   add("/tmp");
   add(process.env.XDG_RUNTIME_DIR);
-  const extra = process.env.HELIUM_PILOT_SECRET_DIRS;
+  const extra = process.env.RAWCDP_SECRET_DIRS;
   if (extra) {
     const sep = platform() === "win32" ? ";" : ":";
     for (const part of extra.split(sep)) {
@@ -82,7 +82,7 @@ export function loadOrCreateToken(tokenFile: string, explicitToken?: string): st
   if (explicitToken && explicitToken.trim().length > 0) {
     return explicitToken.trim();
   }
-  const envToken = process.env.HELIUM_PILOT_TOKEN;
+  const envToken = process.env.RAWCDP_TOKEN;
   if (envToken && envToken.trim().length > 0) {
     return envToken.trim();
   }
@@ -104,7 +104,7 @@ export function loadOrCreateToken(tokenFile: string, explicitToken?: string): st
 
 export function readExistingToken(tokenFile: string, explicitToken?: string): string | undefined {
   if (explicitToken && explicitToken.trim().length > 0) return explicitToken.trim();
-  const envToken = process.env.HELIUM_PILOT_TOKEN;
+  const envToken = process.env.RAWCDP_TOKEN;
   if (envToken && envToken.trim().length > 0) return envToken.trim();
   if (existsSync(tokenFile)) {
     const existing = readFileSync(tokenFile, "utf8").trim();
@@ -136,27 +136,27 @@ function parseIntEnv(name: string, fallback: number): number {
 
 export function resolveConfig(overrides: Partial<PilotConfig> = {}, createToken = false): PilotConfig {
   const cfgDir = getConfigDir();
-  const tokenFile = overrides.tokenFile ?? process.env.HELIUM_PILOT_TOKEN_FILE ?? join(cfgDir, "token");
+  const tokenFile = overrides.tokenFile ?? process.env.RAWCDP_TOKEN_FILE ?? join(cfgDir, "token");
   const token = createToken
     ? loadOrCreateToken(tokenFile, overrides.token)
     : (readExistingToken(tokenFile, overrides.token) ?? "");
 
-  const host = overrides.host ?? process.env.HELIUM_PILOT_HOST ?? "127.0.0.1";
-  const allowRemote = overrides.allowRemote ?? parseBoolEnv("HELIUM_PILOT_ALLOW_REMOTE", false);
+  const host = overrides.host ?? process.env.RAWCDP_HOST ?? "127.0.0.1";
+  const allowRemote = overrides.allowRemote ?? parseBoolEnv("RAWCDP_ALLOW_REMOTE", false);
   if (!allowRemote && !isLoopbackHost(host)) {
     throw new Error(
       `Refusing to bind non-loopback host "${host}" without explicit allowRemote (--allow-remote).`
     );
   }
 
-  const rawMode = (overrides.mode ?? process.env.HELIUM_PILOT_MODE)?.toLowerCase();
+  const rawMode = (overrides.mode ?? process.env.RAWCDP_MODE)?.toLowerCase();
   const mode: BrowserMode =
     rawMode === "headless" ? "headless" : rawMode === "gui" ? "gui" : hasGuiDisplay() ? "gui" : "headless";
 
-  const rawTransport = (overrides.transport ?? process.env.HELIUM_PILOT_TRANSPORT)?.toLowerCase();
+  const rawTransport = (overrides.transport ?? process.env.RAWCDP_TRANSPORT)?.toLowerCase();
   const transport: TransportMode = rawTransport === "ws" ? "ws" : "pipe";
 
-  const cdpUrl = overrides.cdpUrl ?? process.env.HELIUM_PILOT_CDP_URL ?? undefined;
+  const cdpUrl = overrides.cdpUrl ?? process.env.RAWCDP_CDP_URL ?? undefined;
 
   const secretDirs = overrides.secretDirs
     ? [...new Set([...defaultSecretDirs(), ...overrides.secretDirs.map((d) => resolve(d))])]
@@ -164,34 +164,34 @@ export function resolveConfig(overrides: Partial<PilotConfig> = {}, createToken 
 
   return {
     host,
-    port: overrides.port ?? parseIntEnv("HELIUM_PILOT_PORT", 9223),
+    port: overrides.port ?? parseIntEnv("RAWCDP_PORT", 9223),
     allowRemote,
     token,
     tokenFile,
-    browser: overrides.browser ?? process.env.HELIUM_PILOT_BROWSER ?? "auto",
+    browser: overrides.browser ?? process.env.RAWCDP_BROWSER ?? "auto",
     userDataDir:
       overrides.userDataDir ??
-      process.env.HELIUM_PILOT_USER_DATA_DIR ??
+      process.env.RAWCDP_USER_DATA_DIR ??
       join(cfgDir, "profile"),
     cdpUrl: cdpUrl && cdpUrl.trim().length > 0 ? cdpUrl.trim() : undefined,
-    attachPort: overrides.attachPort ?? parseIntEnv("HELIUM_PILOT_ATTACH_PORT", 9222),
+    attachPort: overrides.attachPort ?? parseIntEnv("RAWCDP_ATTACH_PORT", 9222),
     mode,
     transport,
-    wsPort: overrides.wsPort ?? parseIntEnv("HELIUM_PILOT_WS_PORT", 0),
-    idleTimeoutSec: overrides.idleTimeoutSec ?? parseIntEnv("HELIUM_PILOT_IDLE_TIMEOUT", 180),
-    maxTabs: overrides.maxTabs ?? parseIntEnv("HELIUM_PILOT_MAX_TABS", 6),
+    wsPort: overrides.wsPort ?? parseIntEnv("RAWCDP_WS_PORT", 0),
+    idleTimeoutSec: overrides.idleTimeoutSec ?? parseIntEnv("RAWCDP_IDLE_TIMEOUT", 180),
+    maxTabs: overrides.maxTabs ?? parseIntEnv("RAWCDP_MAX_TABS", 6),
     downloadDir:
       overrides.downloadDir ??
-      process.env.HELIUM_PILOT_DOWNLOAD_DIR ??
-      join(homedir(), "Downloads", "helium-pilot"),
+      process.env.RAWCDP_DOWNLOAD_DIR ??
+      join(homedir(), "Downloads", "rawcdp"),
     secretDirs,
     disableHeliumNoise:
-      overrides.disableHeliumNoise ?? parseBoolEnv("HELIUM_PILOT_DISABLE_HELIUM_NOISE", false),
-    enableWebMCP: overrides.enableWebMCP ?? parseBoolEnv("HELIUM_PILOT_ENABLE_WEBMCP", true),
+      overrides.disableHeliumNoise ?? parseBoolEnv("RAWCDP_DISABLE_HELIUM_NOISE", false),
+    enableWebMCP: overrides.enableWebMCP ?? parseBoolEnv("RAWCDP_ENABLE_WEBMCP", true),
     splitClientHello:
-      overrides.splitClientHello ?? parseBoolEnv("HELIUM_PILOT_SPLIT_CLIENT_HELLO", false),
-    enableFetchTool: overrides.enableFetchTool ?? parseBoolEnv("HELIUM_PILOT_ENABLE_FETCH", false),
-    autoDaemon: overrides.autoDaemon ?? parseBoolEnv("HELIUM_PILOT_AUTO_DAEMON", true),
-    debug: overrides.debug ?? parseBoolEnv("HELIUM_PILOT_DEBUG", false),
+      overrides.splitClientHello ?? parseBoolEnv("RAWCDP_SPLIT_CLIENT_HELLO", false),
+    enableFetchTool: overrides.enableFetchTool ?? parseBoolEnv("RAWCDP_ENABLE_FETCH", false),
+    autoDaemon: overrides.autoDaemon ?? parseBoolEnv("RAWCDP_AUTO_DAEMON", true),
+    debug: overrides.debug ?? parseBoolEnv("RAWCDP_DEBUG", false),
   };
 }

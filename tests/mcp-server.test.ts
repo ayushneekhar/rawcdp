@@ -61,7 +61,7 @@ describe("Streamable HTTP MCP Security, Auth & Routing", () => {
     expect(health.status).toBe(200);
     const healthJson = (await health.json()) as { ok: boolean; service: string };
     expect(healthJson.ok).toBe(true);
-    expect(healthJson.service).toBe("helium-pilot");
+    expect(healthJson.service).toBe("rawcdp");
 
     // 2. /mcp rejects missing or wrong Bearer token
     const noAuth = await fetch(`${server.url}/mcp`, {

@@ -15,7 +15,7 @@ export async function isDaemonReachable(
     const res = await fetch(`http://${host}:${port}/health`, { signal: ac.signal });
     if (!res.ok) return false;
     const data = (await res.json()) as { ok?: boolean; service?: string };
-    return data.ok === true && data.service === "helium-pilot";
+    return data.ok === true && (data.service === "rawcdp" || data.service === "helium-pilot");
   } catch {
     return false;
   } finally {
@@ -83,7 +83,7 @@ export async function ensureLocalDaemon(config: PilotConfig): Promise<boolean> {
 
 /**
  * Zero-config stdio MCP entrypoint.
- * - If a shared local `helium-pilot` daemon is running (or auto-spawned via `--auto-daemon`),
+ * - If a shared local `rawcdp` daemon is running (or auto-spawned via `--auto-daemon`),
  *   transparently forwards JSON-RPC over HTTP to `/mcp` so N stdio clients share ONE warm daemon.
  * - Otherwise runs an embedded in-process MCP server directly over stdio.
  */
@@ -161,7 +161,7 @@ async function runForwardingStdioShim(config: PilotConfig): Promise<void> {
               id: msg.id,
               error: {
                 code: -32001,
-                message: `Failed to forward to local helium-pilot daemon at ${mcpUrl}: ${
+                message: `Failed to forward to local rawcdp daemon at ${mcpUrl}: ${
                   err instanceof Error ? err.message : String(err)
                 }`,
               },

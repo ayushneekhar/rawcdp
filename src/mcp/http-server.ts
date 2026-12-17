@@ -128,7 +128,7 @@ export class McpJsonRpcRouter {
             result: {
               protocolVersion,
               capabilities: { tools: { listChanged: false } },
-              serverInfo: { name: "helium-pilot", version: PACKAGE_VERSION },
+              serverInfo: { name: "rawcdp", version: PACKAGE_VERSION },
             },
           },
         };
@@ -241,7 +241,7 @@ export async function startHttpDaemonServer(
       return new Response(
         JSON.stringify({
           ok: true,
-          service: "helium-pilot",
+          service: "rawcdp",
           version: PACKAGE_VERSION,
           running: lifecycle.isRunning,
         }),
@@ -253,7 +253,7 @@ export async function startHttpDaemonServer(
     if (!verifyBearerToken(req.headers.get("authorization"), token)) {
       return new Response(JSON.stringify({ error: "Unauthorized" }), {
         status: 401,
-        headers: { "content-type": "application/json", "www-authenticate": 'Bearer realm="helium-pilot"' },
+        headers: { "content-type": "application/json", "www-authenticate": 'Bearer realm="rawcdp"' },
       });
     }
 
