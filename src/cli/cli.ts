@@ -302,7 +302,7 @@ export async function runCli(argv: string[]): Promise<number> {
   if (cmd === "act") {
     const raw = parsed.positionals[0];
     if (!raw) {
-      process.stderr.write("Usage: hp act '<json steps array or act object>'\n");
+      process.stderr.write("Usage: rawcdp act '<json steps array or act object>'\n");
       return 1;
     }
     const obj = JSON.parse(raw);
@@ -313,7 +313,7 @@ export async function runCli(argv: string[]): Promise<number> {
   } else if (cmd === "goto") {
     const url = parsed.positionals[0];
     if (!url) {
-      process.stderr.write("Usage: hp goto <url>\n");
+      process.stderr.write("Usage: rawcdp goto <url>\n");
       return 1;
     }
     res = await callDaemonOrLocal(
@@ -329,7 +329,7 @@ export async function runCli(argv: string[]): Promise<number> {
   } else if (cmd === "click") {
     const target = parsed.positionals[0];
     if (!target) {
-      process.stderr.write("Usage: hp click <@eN|selector>\n");
+      process.stderr.write("Usage: rawcdp click <@eN|selector>\n");
       return 1;
     }
     res = await callDaemonOrLocal(
@@ -346,7 +346,7 @@ export async function runCli(argv: string[]): Promise<number> {
     const target = parsed.positionals[0];
     const text = parsed.positionals.slice(1).join(" ");
     if (!target || !text) {
-      process.stderr.write("Usage: hp type <@eN|selector> <text> [--submit]\n");
+      process.stderr.write("Usage: rawcdp type <@eN|selector> <text> [--submit]\n");
       return 1;
     }
     res = await callDaemonOrLocal(
@@ -421,7 +421,7 @@ export async function runCli(argv: string[]): Promise<number> {
   } else if (cmd === "fetch") {
     const url = parsed.positionals[0];
     if (!url) {
-      process.stderr.write("Usage: hp fetch <url> [--pick <expr>] [--format auto|json|markdown|text]\n");
+      process.stderr.write("Usage: rawcdp fetch <url> [--pick <expr>] [--format auto|json|markdown|text]\n");
       return 1;
     }
     res = await callDaemonOrLocal(

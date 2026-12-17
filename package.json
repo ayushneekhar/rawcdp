@@ -48,8 +48,7 @@
     "test": "bun run test:unit",
     "test:unit": "bun test tests/cdp-stealth.test.ts tests/secret-sandbox.test.ts tests/diff-and-pick.test.ts tests/browser-detect.test.ts tests/mcp-server.test.ts",
     "test:e2e": "bun test tests/e2e-helium.test.ts",
-    "test:all": "bun test",
-    "prepack": "bun run build"
+    "test:all": "bun test"
   },
   "dependencies": {},
   "devDependencies": {
