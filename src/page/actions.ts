@@ -19,6 +19,7 @@ import {
   extractPageSnapshot,
   extractStructuredContent,
 } from "./extractor.ts";
+import { extractDomain } from "./handoff.ts";
 import {
   projectJson,
   summarizeJsonShape,
@@ -962,17 +963,27 @@ export async function executeTabs(
 }
 
 export interface BrowserSessionInput {
-  action: "status" | "wake" | "sleep" | "handoff_gui" | "cookies" | "diagnostics";
+  action:
+    | "status"
+    | "wake"
+    | "sleep"
+    | "handoff_gui"
+    | "handoff_remote"
+    | "cookies"
+    | "diagnostics";
   mode?: BrowserMode;
   idle_timeout_sec?: number;
   domain?: string;
   tab_id?: string;
+  reason?: string;
+  timeout_sec?: number;
+  wait_sec?: number;
 }
 
 export async function executeSession(
   lifecycle: BrowserLifecycle,
   input: BrowserSessionInput,
-  _mcpSessionId?: string
+  mcpSessionId?: string
 ): Promise<ToolResult> {
   if (input.idle_timeout_sec !== undefined) {
     lifecycle.setIdleTimeout(input.idle_timeout_sec);
@@ -1032,6 +1043,74 @@ export async function executeSession(
           2
         ),
       };
+    }
+
+    case "handoff_remote": {
+      const rawWait = input.wait_sec === undefined ? 90 : input.wait_sec;
+      const waitSec =
+        typeof rawWait === "number" && Number.isFinite(rawWait)
+          ? Math.max(0, Math.min(180, rawWait))
+          : 90;
+
+      const summary = await lifecycle.handoff.start({
+        tabId: input.tab_id,
+        mcpSessionId,
+        mode: input.mode,
+        reason: input.reason,
+        timeoutSec: input.timeout_sec,
+      });
+
+      const waited = await lifecycle.handoff.waitForCompletion(summary.id, waitSec * 1000);
+
+      if (!waited.completed) {
+        return {
+          text: JSON.stringify(
+            {
+              status: "waiting",
+              handoff_id: waited.summary.id,
+              tab_id: waited.summary.tab_id,
+              url: waited.summary.url,
+              expires_at: waited.summary.expires_at,
+              note: "User has not completed handoff yet; session remains active and will wake/notify on completion.",
+            },
+            null,
+            2
+          ),
+        };
+      }
+
+      // Completed (done / cancelled / expired) within wait_sec: refresh page digest/URL/title
+      let digestText = "";
+      let finalUrl = waited.summary.url;
+      let finalTitle = waited.summary.title;
+      const tab = lifecycle.getTab(waited.summary.tab_id);
+      if (tab && !tab.isDisposed && lifecycle.isRunning) {
+        try {
+          const { snapshot } = await tab.enqueue(() =>
+            extractPageSnapshot(tab, { scope: "auto" })
+          );
+          finalUrl = snapshot.url || finalUrl;
+          finalTitle = snapshot.title || finalTitle;
+          digestText = renderDigest(snapshot, 4000);
+        } catch {
+          // Best-effort digest refresh
+        }
+      }
+
+      const payload: Record<string, unknown> = {
+        status: waited.summary.status,
+        handoff_id: waited.summary.id,
+        tab_id: waited.summary.tab_id,
+        url: finalUrl,
+        title: finalTitle,
+        domain: extractDomain(finalUrl) || waited.summary.domain,
+      };
+      if (waited.note) payload.note = waited.note;
+
+      const text = digestText
+        ? `${JSON.stringify(payload, null, 2)}\n\n${digestText}`
+        : JSON.stringify(payload, null, 2);
+      return { text: tab ? tab.secretRedactor.redact(text) : text };
     }
 
     case "cookies": {

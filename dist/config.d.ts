@@ -23,6 +23,9 @@ export interface PilotConfig {
     enableFetchTool: boolean;
     autoDaemon: boolean;
     debug: boolean;
+    handoffHookUrl?: string;
+    handoffHookTokenFile?: string;
+    handoffHookHeader?: string;
 }
 export declare function getConfigDir(): string;
 export declare function getCacheDir(): string;

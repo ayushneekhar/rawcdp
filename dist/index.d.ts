@@ -14,9 +14,11 @@ export { readSandboxedSecretFile, validateOutputPath, assertSafeNavigationUrl, s
 export { ensureActionable, OcclusionError } from "./page/actionability.ts";
 export { resolveTarget, type SemanticLocator, type TargetSpec } from "./page/resolver.ts";
 export { waitForSmartSettle } from "./page/settle.ts";
+export { HandoffManager, HandoffError, extractDomain, hasMaterialUrlChange, parseJpegDimensions, validateHandoffInputEvent, type HandoffStatus, type HandoffWebhookEvent, type CaptchaRect, type HandoffViewport, type HandoffSessionSummary, type HandoffFrame, type HandoffInputEvent, type HandoffWebhookPayload, type HandoffStreamListener, type HandoffStartOptions, type HandoffWaitResult, type HandoffManagerOptions, type HandoffLifecycleHost, } from "./page/handoff.ts";
+export { renderHandoffViewerHtml } from "./page/handoff-viewer.ts";
 export { executeAct, executeInspect, executeNet, executeTabs, executeSession, type BrowserActInput, type BrowserInspectInput, type BrowserNetInput, type BrowserTabsInput, type BrowserSessionInput, type ToolResult, } from "./page/actions.ts";
 export { CORE_MCP_TOOLS, FETCH_MCP_TOOL, getMcpTools, dispatchToolCall, toMcpToolResponse, } from "./mcp/tools.ts";
-export { startHttpDaemonServer, McpJsonRpcRouter, verifyBearerToken, isOriginAllowed, PACKAGE_VERSION, } from "./mcp/http-server.ts";
+export { startHttpDaemonServer, McpJsonRpcRouter, verifyBearerToken, verifyTokenValue, isOriginAllowed, PACKAGE_VERSION, } from "./mcp/http-server.ts";
 export { runStdioMcp, isDaemonReachable, ensureLocalDaemon } from "./mcp/stdio-shim.ts";
 export { getCookiesForUrl, decryptChromiumCookieValue } from "./tier0/cookies.ts";
 export { executeFetch, type BrowserFetchInput } from "./tier0/fetch.ts";

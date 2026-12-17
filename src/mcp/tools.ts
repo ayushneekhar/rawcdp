@@ -98,16 +98,23 @@ export const CORE_MCP_TOOLS: McpToolDefinition[] = [
   },
   {
     name: "browser_session",
-    description: "Browser lifecycle: status, wake, sleep(Browser.close), handoff_gui, cookies(redacted), diagnostics.",
+    description:
+      "Browser lifecycle: status, wake, sleep(Browser.close), handoff_gui, handoff_remote(remote interactive human handoff), cookies(redacted), diagnostics.",
     inputSchema: {
       type: "object",
       required: ["action"],
       properties: {
-        action: { type: "string", enum: ["status", "wake", "sleep", "handoff_gui", "cookies", "diagnostics"] },
+        action: {
+          type: "string",
+          enum: ["status", "wake", "sleep", "handoff_gui", "handoff_remote", "cookies", "diagnostics"],
+        },
         mode: { type: "string", enum: ["gui", "headless"] },
         idle_timeout_sec: { type: "number" },
         domain: { type: "string" },
         tab_id: { type: "string" },
+        reason: { type: "string" },
+        timeout_sec: { type: "number" },
+        wait_sec: { type: "number" },
       },
     },
   },

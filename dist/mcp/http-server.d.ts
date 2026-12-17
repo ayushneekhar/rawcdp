@@ -17,6 +17,12 @@ export interface JsonRpcResponse {
     };
 }
 /**
+ * Constant-time raw token comparison (hashes both sides to 32-byte SHA-256
+ * before timingSafeEqual so token length cannot leak via timing).
+ * Fail-closed: empty expectedToken or presented always rejects.
+ */
+export declare function verifyTokenValue(presented: string | null | undefined, expectedToken: string): boolean;
+/**
  * Constant-time Bearer token verification (hashes both sides to 32-byte SHA-256
  * before timingSafeEqual so token length cannot leak via timing).
  * Fail-closed: empty expectedToken always rejects.
@@ -49,4 +55,7 @@ export interface RunningHttpServer {
     url: string;
     stop: () => Promise<void>;
 }
-export declare function startHttpDaemonServer(lifecycle: BrowserLifecycle): Promise<RunningHttpServer>;
+export interface HttpDaemonOptions {
+    ssePingIntervalMs?: number;
+}
+export declare function startHttpDaemonServer(lifecycle: BrowserLifecycle, opts?: HttpDaemonOptions): Promise<RunningHttpServer>;

@@ -150,12 +150,17 @@ export async function dispatchWheel(
   });
 }
 
-interface KeySpec {
+export interface KeySpec {
   key: string;
   code: string;
   keyCode: number;
   text?: string;
 }
+
+export type KeyModifierInput =
+  | number
+  | string[]
+  | { alt?: boolean; ctrl?: boolean; control?: boolean; meta?: boolean; shift?: boolean };
 
 const KEY_MAP: Record<string, KeySpec> = {
   enter: { key: "Enter", code: "Enter", keyCode: 13, text: "\r" },
@@ -182,7 +187,7 @@ const KEY_MAP: Record<string, KeySpec> = {
   insert: { key: "Insert", code: "Insert", keyCode: 45 },
 };
 
-const MODIFIER_BITS: Record<string, number> = {
+export const MODIFIER_BITS: Record<string, number> = {
   alt: 1,
   control: 2,
   ctrl: 2,
@@ -192,7 +197,29 @@ const MODIFIER_BITS: Record<string, number> = {
   shift: 8,
 };
 
-function resolveKeySpec(keyToken: string): KeySpec {
+export function parseKeyModifiers(input?: KeyModifierInput): number {
+  if (input === undefined || input === null) return 0;
+  if (typeof input === "number") {
+    return Number.isFinite(input) ? Math.max(0, Math.min(15, Math.trunc(input))) : 0;
+  }
+  if (Array.isArray(input)) {
+    let bits = 0;
+    for (const name of input) {
+      if (typeof name !== "string") continue;
+      const bit = MODIFIER_BITS[name.trim().toLowerCase()];
+      if (bit) bits |= bit;
+    }
+    return bits;
+  }
+  let bits = 0;
+  if (input.alt) bits |= 1;
+  if (input.ctrl || input.control) bits |= 2;
+  if (input.meta) bits |= 4;
+  if (input.shift) bits |= 8;
+  return bits;
+}
+
+export function resolveKeySpec(keyToken: string): KeySpec {
   const lower = keyToken.toLowerCase();
   const mapped = KEY_MAP[lower];
   if (mapped) return mapped;
@@ -257,6 +284,60 @@ export async function dispatchKeyPress(session: CdpSession, combo: string): Prom
     modifiers,
     key: spec.key,
     code: spec.code,
+    windowsVirtualKeyCode: spec.keyCode,
+    nativeVirtualKeyCode: spec.keyCode,
+  });
+}
+
+/**
+ * Dispatch a low-latency remote keyDown + keyUp pair for interactive handoff.
+ * Accepts special keys ("Enter", "Backspace", "Tab", "Escape", "ArrowUp", etc.),
+ * key chords ("Control+a"), and optional explicit modifier bitmasks/arrays/flags.
+ * Never logs or persists key payloads.
+ */
+export async function dispatchRemoteKey(
+  session: CdpSession,
+  keyInput: string,
+  opts: { code?: string; modifiers?: KeyModifierInput } = {}
+): Promise<void> {
+  const parts = keyInput.includes("+") && keyInput.length > 1
+    ? keyInput.split("+").map((p) => p.trim()).filter(Boolean)
+    : [keyInput];
+
+  let modifiers = parseKeyModifiers(opts.modifiers);
+  let mainToken = keyInput;
+
+  if (parts.length > 1) {
+    mainToken = parts[parts.length - 1]!;
+    for (let i = 0; i < parts.length - 1; i++) {
+      const bit = MODIFIER_BITS[parts[i]!.toLowerCase()];
+      if (bit) modifiers |= bit;
+    }
+  }
+
+  const spec = resolveKeySpec(mainToken);
+  const code = opts.code || spec.code;
+  const sendText = modifiers === 0 || modifiers === 8 ? spec.text : undefined;
+
+  const downParams: Record<string, unknown> = {
+    type: "keyDown",
+    modifiers,
+    key: spec.key,
+    code,
+    windowsVirtualKeyCode: spec.keyCode,
+    nativeVirtualKeyCode: spec.keyCode,
+  };
+  if (sendText !== undefined) {
+    downParams.text = sendText;
+    downParams.unmodifiedText = sendText;
+  }
+
+  await session.send("Input.dispatchKeyEvent", downParams);
+  await session.send("Input.dispatchKeyEvent", {
+    type: "keyUp",
+    modifiers,
+    key: spec.key,
+    code,
     windowsVirtualKeyCode: spec.keyCode,
     nativeVirtualKeyCode: spec.keyCode,
   });

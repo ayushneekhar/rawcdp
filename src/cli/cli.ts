@@ -133,7 +133,8 @@ USAGE:
   rawcdp inspect [options]      Inspect tab (--view digest|find|text|markdown|table|links|webmcp|screenshot)
   rawcdp net <list|get|clear|block>  Inspect captured XHR/fetch JSON or set --mode none|media|strict
   rawcdp tabs <list|open|focus|close|fanout>  Manage tabs or parallel multi-URL fanout
-  rawcdp session <status|wake|sleep|handoff|cookies|diagnostics>
+  rawcdp session <status|wake|sleep|handoff|handoff_remote|cookies|diagnostics>
+  rawcdp handoff <start|list|complete>  Manage remote interactive browser handoff sessions
   rawcdp fetch <url> [--pick ...]  Tier-0 zero-browser HTTP fetch using profile cookies
   rawcdp doctor                 Inspect runtime, detected browsers, display & daemon health
 
@@ -183,6 +184,40 @@ async function callDaemonOrLocal(
     return await dispatchToolCall(lifecycle, toolName, args);
   } finally {
     await lifecycle.shutdown();
+  }
+}
+
+async function callDaemonHandoff(
+  config: PilotConfig,
+  method: "GET" | "POST",
+  path: string,
+  body?: Record<string, unknown>
+): Promise<ToolResult> {
+  const up = await ensureLocalDaemon(config);
+  if (!up) {
+    return {
+      text: `ERROR: Could not reach rawcdp daemon at http://${config.host}:${config.port}. Start it with "rawcdp daemon".`,
+      isError: true,
+    };
+  }
+  const token = readExistingToken(config.tokenFile, config.token) ?? "";
+  const headers: Record<string, string> = {};
+  if (token) headers.authorization = `Bearer ${token}`;
+  if (body !== undefined) headers["content-type"] = "application/json";
+
+  const resp = await fetch(`http://${config.host}:${config.port}${path}`, {
+    method,
+    headers,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+  const text = await resp.text();
+  if (!resp.ok) {
+    return { text: `Daemon HTTP ${resp.status}: ${text}`, isError: true };
+  }
+  try {
+    return { text: JSON.stringify(JSON.parse(text), null, 2) };
+  } catch {
+    return { text };
   }
 }
 
@@ -414,10 +449,75 @@ export async function runCli(argv: string[]): Promise<number> {
         action,
         mode: strFlag(parsed.flags, "mode"),
         domain: strFlag(parsed.flags, "domain"),
+        tab_id: strFlag(parsed.flags, "tab"),
         idle_timeout_sec: numFlag(parsed.flags, "idle-timeout"),
+        reason: strFlag(parsed.flags, "reason"),
+        timeout_sec: numFlag(parsed.flags, "timeout"),
+        wait_sec: numFlag(parsed.flags, "wait"),
       },
       standalone
     );
+  } else if (cmd === "handoff") {
+    const sub = parsed.positionals[0] ?? "list";
+    if (sub === "list") {
+      const qs = parsed.flags.all ? "?all=1" : "";
+      res = await callDaemonHandoff(config, "GET", `/handoff${qs}`);
+    } else if (sub === "start") {
+      const waitSec = numFlag(parsed.flags, "wait");
+      const reason =
+        strFlag(parsed.flags, "reason") ??
+        (parsed.positionals.slice(1).join(" ").trim() || undefined);
+      const timeoutSec = numFlag(parsed.flags, "timeout");
+      const tabId = strFlag(parsed.flags, "tab");
+      if (waitSec !== undefined) {
+        res = await callDaemonOrLocal(
+          config,
+          "browser_session",
+          {
+            action: "handoff_remote",
+            tab_id: tabId,
+            mode: strFlag(parsed.flags, "mode"),
+            reason,
+            timeout_sec: timeoutSec,
+            wait_sec: waitSec,
+          },
+          standalone
+        );
+      } else {
+        const body: Record<string, unknown> = {};
+        if (tabId) body.tab_id = tabId;
+        if (reason) body.reason = reason;
+        if (timeoutSec !== undefined) body.timeout_sec = timeoutSec;
+        const quality = numFlag(parsed.flags, "quality");
+        if (quality !== undefined) body.quality = quality;
+        const maxWidth = numFlag(parsed.flags, "max-width");
+        if (maxWidth !== undefined) body.max_width = maxWidth;
+        res = await callDaemonHandoff(config, "POST", "/handoff", body);
+      }
+    } else if (sub === "complete") {
+      const id = parsed.positionals[1];
+      if (!id) {
+        process.stderr.write(
+          "Usage: rawcdp handoff complete <handoff_id> [--status done|cancelled] [--cancel] [--note <text>]\n"
+        );
+        return 1;
+      }
+      const status = parsed.flags.cancel ? "cancelled" : (strFlag(parsed.flags, "status") ?? "done");
+      const body: Record<string, unknown> = { status };
+      const note = strFlag(parsed.flags, "note");
+      if (note) body.note = note;
+      res = await callDaemonHandoff(
+        config,
+        "POST",
+        `/handoff/${encodeURIComponent(id)}/complete`,
+        body
+      );
+    } else {
+      process.stderr.write(
+        `Unknown handoff subcommand: "${sub}". Use: rawcdp handoff <start|list|complete>\n`
+      );
+      return 1;
+    }
   } else if (cmd === "fetch") {
     const url = parsed.positionals[0];
     if (!url) {

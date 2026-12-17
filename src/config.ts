@@ -29,6 +29,9 @@ export interface PilotConfig {
   enableFetchTool: boolean;
   autoDaemon: boolean;
   debug: boolean;
+  handoffHookUrl?: string;
+  handoffHookTokenFile?: string;
+  handoffHookHeader?: string;
 }
 
 export function getConfigDir(): string {
@@ -157,6 +160,11 @@ export function resolveConfig(overrides: Partial<PilotConfig> = {}, createToken 
   const transport: TransportMode = rawTransport === "ws" ? "ws" : "pipe";
 
   const cdpUrl = overrides.cdpUrl ?? process.env.RAWCDP_CDP_URL ?? undefined;
+  const rawHookUrl = overrides.handoffHookUrl ?? process.env.RAWCDP_HANDOFF_HOOK_URL;
+  const rawHookTokenFile =
+    overrides.handoffHookTokenFile ?? process.env.RAWCDP_HANDOFF_HOOK_TOKEN_FILE;
+  const rawHookHeader =
+    overrides.handoffHookHeader ?? process.env.RAWCDP_HANDOFF_HOOK_HEADER;
 
   const secretDirs = overrides.secretDirs
     ? [...new Set([...defaultSecretDirs(), ...overrides.secretDirs.map((d) => resolve(d))])]
@@ -193,5 +201,14 @@ export function resolveConfig(overrides: Partial<PilotConfig> = {}, createToken 
     enableFetchTool: overrides.enableFetchTool ?? parseBoolEnv("RAWCDP_ENABLE_FETCH", false),
     autoDaemon: overrides.autoDaemon ?? parseBoolEnv("RAWCDP_AUTO_DAEMON", true),
     debug: overrides.debug ?? parseBoolEnv("RAWCDP_DEBUG", false),
+    handoffHookUrl: rawHookUrl && rawHookUrl.trim().length > 0 ? rawHookUrl.trim() : undefined,
+    handoffHookTokenFile:
+      rawHookTokenFile && rawHookTokenFile.trim().length > 0
+        ? rawHookTokenFile.trim()
+        : undefined,
+    handoffHookHeader:
+      rawHookHeader && rawHookHeader.trim().length > 0
+        ? rawHookHeader.trim()
+        : undefined,
   };
 }

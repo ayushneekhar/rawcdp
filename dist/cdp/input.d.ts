@@ -26,11 +26,37 @@ export declare function dispatchDrag(session: CdpSession, from: {
     y: number;
 }, steps?: number): Promise<void>;
 export declare function dispatchWheel(session: CdpSession, x: number, y: number, deltaX: number, deltaY: number): Promise<void>;
+export interface KeySpec {
+    key: string;
+    code: string;
+    keyCode: number;
+    text?: string;
+}
+export type KeyModifierInput = number | string[] | {
+    alt?: boolean;
+    ctrl?: boolean;
+    control?: boolean;
+    meta?: boolean;
+    shift?: boolean;
+};
+export declare const MODIFIER_BITS: Record<string, number>;
+export declare function parseKeyModifiers(input?: KeyModifierInput): number;
+export declare function resolveKeySpec(keyToken: string): KeySpec;
 /**
  * Dispatch a key or chord (e.g. "Enter", "Control+a", "Shift+Tab").
  * Uses genuine isTrusted:true CDP Input.dispatchKeyEvent.
  */
 export declare function dispatchKeyPress(session: CdpSession, combo: string): Promise<void>;
+/**
+ * Dispatch a low-latency remote keyDown + keyUp pair for interactive handoff.
+ * Accepts special keys ("Enter", "Backspace", "Tab", "Escape", "ArrowUp", etc.),
+ * key chords ("Control+a"), and optional explicit modifier bitmasks/arrays/flags.
+ * Never logs or persists key payloads.
+ */
+export declare function dispatchRemoteKey(session: CdpSession, keyInput: string, opts?: {
+    code?: string;
+    modifiers?: KeyModifierInput;
+}): Promise<void>;
 /**
  * React 18/19 controlled-input-safe field clearing via real keyboard shortcuts
  * (Ctrl+A / Cmd+A -> Backspace), never mutating `.value` directly.

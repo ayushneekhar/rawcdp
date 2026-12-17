@@ -49,6 +49,28 @@ export { ensureActionable, OcclusionError } from "./page/actionability.ts";
 export { resolveTarget, type SemanticLocator, type TargetSpec } from "./page/resolver.ts";
 export { waitForSmartSettle } from "./page/settle.ts";
 export {
+  HandoffManager,
+  HandoffError,
+  extractDomain,
+  hasMaterialUrlChange,
+  parseJpegDimensions,
+  validateHandoffInputEvent,
+  type HandoffStatus,
+  type HandoffWebhookEvent,
+  type CaptchaRect,
+  type HandoffViewport,
+  type HandoffSessionSummary,
+  type HandoffFrame,
+  type HandoffInputEvent,
+  type HandoffWebhookPayload,
+  type HandoffStreamListener,
+  type HandoffStartOptions,
+  type HandoffWaitResult,
+  type HandoffManagerOptions,
+  type HandoffLifecycleHost,
+} from "./page/handoff.ts";
+export { renderHandoffViewerHtml } from "./page/handoff-viewer.ts";
+export {
   executeAct,
   executeInspect,
   executeNet,
@@ -72,6 +94,7 @@ export {
   startHttpDaemonServer,
   McpJsonRpcRouter,
   verifyBearerToken,
+  verifyTokenValue,
   isOriginAllowed,
   PACKAGE_VERSION,
 } from "./mcp/http-server.ts";

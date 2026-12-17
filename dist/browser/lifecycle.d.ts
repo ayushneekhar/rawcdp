@@ -1,6 +1,7 @@
 import { CdpClient } from "../cdp/client.ts";
 import type { BrowserMode, PilotConfig } from "../config.ts";
 import { DownloadManager } from "./downloads.ts";
+import { HandoffManager, type HandoffManagerOptions } from "../page/handoff.ts";
 import { TabController } from "./tab.ts";
 export interface MemoryStats {
     rssMb: number;
@@ -25,6 +26,7 @@ export interface SessionStatus {
     waitingForHuman: boolean;
     activeTabs: number;
     activeDownloads: number;
+    activeHandoffs: number;
     webMcpTools: number;
     daemonMemory: MemoryStats;
     browserMemory?: MemoryStats;
@@ -48,6 +50,7 @@ export declare function inspectSingletonLock(userDataDir: string): {
 export declare class BrowserLifecycle {
     readonly config: PilotConfig;
     readonly downloads: DownloadManager;
+    readonly handoff: HandoffManager;
     private client?;
     private child?;
     private browserInfo?;
@@ -59,6 +62,7 @@ export declare class BrowserLifecycle {
     private readonly daemonStartedAt;
     private lastActivityAt;
     private waitingForHuman;
+    private readonly idleInhibitors;
     private readonly tabs;
     private readonly attachingTabs;
     private readonly mcpSessionTabs;
@@ -69,12 +73,26 @@ export declare class BrowserLifecycle {
     private clientUnsubs;
     private shuttingDown;
     private readonly syncExitHandler;
-    constructor(config: PilotConfig);
+    constructor(config: PilotConfig, handoffOpts?: HandoffManagerOptions);
     get isRunning(): boolean;
     get mode(): BrowserMode;
     get isExternalOwner(): boolean;
     get cdpClient(): CdpClient | undefined;
     touchActivity(): void;
+    getTab(targetId: string): TabController | undefined;
+    get isIdleInhibited(): boolean;
+    get hasIdleTimerRunning(): boolean;
+    inhibitIdle(key: string): void;
+    releaseIdle(key: string): void;
+    isIdleSleepEligible(now?: number): boolean;
+    /**
+     * Attach an already-connected CdpClient (e.g. custom CdpTransport or MockTransport).
+     */
+    attachCdpClient(client: CdpClient, opts?: {
+        externalOwner?: boolean;
+        product?: string;
+        userAgent?: string;
+    }): Promise<void>;
     setWaitingForHuman(waiting: boolean): void;
     setIdleTimeout(seconds: number): void;
     private withMutex;

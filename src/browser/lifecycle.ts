@@ -16,6 +16,7 @@ import { CdpClient } from "../cdp/client.ts";
 import { PipeTransport, WsTransport } from "../cdp/transport.ts";
 import type { BrowserMode, PilotConfig } from "../config.ts";
 import { DownloadManager } from "./downloads.ts";
+import { HandoffManager, type HandoffManagerOptions } from "../page/handoff.ts";
 import { TabController } from "./tab.ts";
 
 export interface MemoryStats {
@@ -37,6 +38,7 @@ export interface SessionStatus {
   waitingForHuman: boolean;
   activeTabs: number;
   activeDownloads: number;
+  activeHandoffs: number;
   webMcpTools: number;
   daemonMemory: MemoryStats;
   browserMemory?: MemoryStats;
@@ -219,6 +221,7 @@ export function inspectSingletonLock(userDataDir: string): {
 
 export class BrowserLifecycle {
   public readonly downloads: DownloadManager;
+  public readonly handoff: HandoffManager;
 
   private client?: CdpClient;
   private child?: ChildProcess;
@@ -231,6 +234,7 @@ export class BrowserLifecycle {
   private readonly daemonStartedAt = Date.now();
   private lastActivityAt = Date.now();
   private waitingForHuman = false;
+  private readonly idleInhibitors = new Set<string>();
 
   private readonly tabs = new Map<string, TabController>(); // targetId -> TabController
   private readonly attachingTabs = new Map<string, Promise<TabController>>(); // deduplicates concurrent attaches
@@ -243,9 +247,13 @@ export class BrowserLifecycle {
   private shuttingDown = false;
   private readonly syncExitHandler: () => void;
 
-  constructor(public readonly config: PilotConfig) {
+  constructor(
+    public readonly config: PilotConfig,
+    handoffOpts?: HandoffManagerOptions
+  ) {
     this.currentMode = config.mode;
     this.downloads = new DownloadManager(config.downloadDir);
+    this.handoff = new HandoffManager(this, handoffOpts);
     this.startIdleWatchdog();
     // Guarantee zero orphan browser processes if parent exits unexpectedly
     this.syncExitHandler = () => {
@@ -278,6 +286,63 @@ export class BrowserLifecycle {
 
   touchActivity(): void {
     this.lastActivityAt = Date.now();
+  }
+
+  getTab(targetId: string): TabController | undefined {
+    return this.tabs.get(targetId);
+  }
+
+  get isIdleInhibited(): boolean {
+    return this.idleInhibitors.size > 0;
+  }
+
+  get hasIdleTimerRunning(): boolean {
+    return this.idleTimer !== undefined;
+  }
+
+  inhibitIdle(key: string): void {
+    this.idleInhibitors.add(key);
+    this.touchActivity();
+    if (this.idleTimer) {
+      clearInterval(this.idleTimer);
+      this.idleTimer = undefined;
+    }
+  }
+
+  releaseIdle(key: string): void {
+    this.idleInhibitors.delete(key);
+    this.touchActivity();
+    if (this.idleInhibitors.size === 0 && !this.idleTimer && !this.shuttingDown) {
+      this.startIdleWatchdog();
+    }
+  }
+
+  isIdleSleepEligible(now = Date.now()): boolean {
+    if (this.config.idleTimeoutSec <= 0) return false;
+    if (!this.isRunning || this.externalOwner) return false;
+    if (this.waitingForHuman || this.isIdleInhibited || this.downloads.hasActiveDownloads) {
+      return false;
+    }
+    for (const tab of this.tabs.values()) {
+      if (tab.activeOps > 0) return false;
+    }
+    return (now - this.lastActivityAt) / 1000 >= this.config.idleTimeoutSec;
+  }
+
+  /**
+   * Attach an already-connected CdpClient (e.g. custom CdpTransport or MockTransport).
+   */
+  async attachCdpClient(
+    client: CdpClient,
+    opts: { externalOwner?: boolean; product?: string; userAgent?: string } = {}
+  ): Promise<void> {
+    await this.attachClient(
+      client,
+      opts.externalOwner ?? false,
+      undefined,
+      opts.product,
+      opts.userAgent
+    );
   }
 
   setWaitingForHuman(waiting: boolean): void {
@@ -515,6 +580,7 @@ export class BrowserLifecycle {
       }),
       client.on("Target.targetDestroyed", (params) => {
         const targetId = String(params.targetId ?? "");
+        void this.handoff.handleTabClosed(targetId).catch(() => {});
         const tab = this.tabs.get(targetId);
         if (tab) {
           tab.dispose();
@@ -542,6 +608,7 @@ export class BrowserLifecycle {
   }
 
   private handleDisconnect(): void {
+    void this.handoff.handleBrowserDisconnected().catch(() => {});
     for (const u of this.clientUnsubs) u();
     this.clientUnsubs = [];
     for (const tab of this.tabs.values()) {
@@ -715,6 +782,7 @@ export class BrowserLifecycle {
 
   async closeTab(targetId: string): Promise<boolean> {
     if (!this.client?.isOpen) return false;
+    await this.handoff.handleTabClosed(targetId).catch(() => {});
     const tab = this.tabs.get(targetId);
     tab?.dispose();
     this.tabs.delete(targetId);
@@ -737,7 +805,7 @@ export class BrowserLifecycle {
     this.mcpSessionTabs.delete(mcpSessionId);
     if (!tabId) return;
     const tab = this.tabs.get(tabId);
-    if (tab && tab.daemonOwned && this.tabs.size > 1) {
+    if (tab && tab.daemonOwned && this.tabs.size > 1 && !this.handoff.hasActiveForTab(tabId)) {
       await this.closeTab(tabId).catch(() => {});
     }
   }
@@ -746,7 +814,13 @@ export class BrowserLifecycle {
     if (this.tabs.size < this.config.maxTabs) return;
     const claimed = new Set(this.mcpSessionTabs.values());
     const candidates = [...this.tabs.values()]
-      .filter((t) => t.daemonOwned && t.activeOps === 0 && !claimed.has(t.targetId))
+      .filter(
+        (t) =>
+          t.daemonOwned &&
+          t.activeOps === 0 &&
+          !claimed.has(t.targetId) &&
+          !this.handoff.hasActiveForTab(t.targetId)
+      )
       .sort((a, b) => a.lastUsedAt - b.lastUsedAt);
 
     while (this.tabs.size >= this.config.maxTabs && candidates.length > 0) {
@@ -916,9 +990,10 @@ export class BrowserLifecycle {
         : undefined,
       idleSec: Math.round((Date.now() - this.lastActivityAt) / 1000),
       idleTimeoutSec: this.config.idleTimeoutSec,
-      waitingForHuman: this.waitingForHuman,
+      waitingForHuman: this.waitingForHuman || this.isIdleInhibited,
       activeTabs: targets.length,
       activeDownloads: this.downloads.hasActiveDownloads ? 1 : 0,
+      activeHandoffs: this.handoff.activeCount,
       webMcpTools: webMcpCount,
       daemonMemory: daemonMem,
       browserMemory: browserMem,
@@ -967,6 +1042,7 @@ export class BrowserLifecycle {
     if (this.shuttingDown) return;
     this.shuttingDown = true;
     process.off("exit", this.syncExitHandler);
+    await this.handoff.disposeAll().catch(() => {});
     if (this.idleTimer) {
       clearInterval(this.idleTimer);
       this.idleTimer = undefined;
@@ -975,17 +1051,9 @@ export class BrowserLifecycle {
   }
 
   private startIdleWatchdog(): void {
+    if (this.idleTimer || this.shuttingDown || this.isIdleInhibited) return;
     this.idleTimer = setInterval(() => {
-      if (this.config.idleTimeoutSec <= 0) return;
-      if (!this.isRunning || this.externalOwner) return;
-      if (this.waitingForHuman || this.downloads.hasActiveDownloads) return;
-
-      for (const tab of this.tabs.values()) {
-        if (tab.activeOps > 0) return;
-      }
-
-      const idleSec = (Date.now() - this.lastActivityAt) / 1000;
-      if (idleSec >= this.config.idleTimeoutSec) {
+      if (this.isIdleSleepEligible()) {
         void this.sleep().catch(() => {});
       }
     }, 10_000);

@@ -164,10 +164,13 @@ export interface BrowserTabsInput {
 }
 export declare function executeTabs(lifecycle: BrowserLifecycle, input: BrowserTabsInput, _mcpSessionId?: string): Promise<ToolResult>;
 export interface BrowserSessionInput {
-    action: "status" | "wake" | "sleep" | "handoff_gui" | "cookies" | "diagnostics";
+    action: "status" | "wake" | "sleep" | "handoff_gui" | "handoff_remote" | "cookies" | "diagnostics";
     mode?: BrowserMode;
     idle_timeout_sec?: number;
     domain?: string;
     tab_id?: string;
+    reason?: string;
+    timeout_sec?: number;
+    wait_sec?: number;
 }
-export declare function executeSession(lifecycle: BrowserLifecycle, input: BrowserSessionInput, _mcpSessionId?: string): Promise<ToolResult>;
+export declare function executeSession(lifecycle: BrowserLifecycle, input: BrowserSessionInput, mcpSessionId?: string): Promise<ToolResult>;
