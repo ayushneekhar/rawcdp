@@ -1,5 +1,7 @@
 # rawcdp
 
+[![M8ven Score](https://m8ven.ai/badge/mcp/ayushneekhar-rawcdp-epeffw?v=f4edbd9244badfb0d6384f29420ac81f)](https://m8ven.ai/mcp/ayushneekhar-rawcdp-epeffw?s=readme)
+
 **Fast, stealth raw-CDP browser daemon, Streamable HTTP / stdio MCP server, and CLI for AI agents.**
 Zero Playwright. Zero `Runtime.enable`. Zero runtime npm dependencies.
 
