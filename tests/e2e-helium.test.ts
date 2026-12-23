@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { detectAllBrowsers } from "../src/browser-detect.ts";
@@ -101,6 +101,9 @@ suite("Live Browser E2E (Isolated Temp Profile, Zero Runtime.enable)", () => {
             <input id="search" type="search" placeholder="Search items" />
             <button id="search-btn">Find</button>
             <span id="pointer-chip" class="chip" onclick="this.textContent='Filter Active'">Fast Filter</span>
+            <input id="verbatim" type="text" placeholder="Verbatim text" />
+            <input id="verbatim-pw" type="password" placeholder="Verbatim password" />
+            <textarea id="verbatim-area" placeholder="Verbatim area"></textarea>
             <input id="otp" type="tel" placeholder="Enter OTP" />
             <button id="alert-btn" onclick="alert('Hello from alert'); this.textContent='Alert Done'">Trigger Alert</button>
             <a id="dl-link" href="/download/report.txt">Download Report</a>
@@ -432,4 +435,66 @@ suite("Live Browser E2E (Isolated Temp Profile, Zero Runtime.enable)", () => {
     expect(lifecycle.isRunning).toBe(false);
     expect(existsSync(join(profileDir, "SingletonLock"))).toBe(false);
   }, 15_000);
+
+  test("type and type_secret preserve every character with and without keystrokes", async () => {
+    const appUrl = `http://127.0.0.1:${mainSrv.port}/`;
+    const goto = await executeAct(lifecycle, { steps: [{ op: "goto", url: appUrl }], return: "none" });
+    expect(goto.isError).toBeUndefined();
+
+    // Compare in-page so the values never pass through secret redaction.
+    const expectValue = async (id: string, expected: string) => {
+      const res = await executeAct(lifecycle, {
+        steps: [
+          {
+            op: "eval",
+            js: `({ verbatim: document.getElementById(${JSON.stringify(id)}).value === ${JSON.stringify(expected)} })`,
+          },
+        ],
+        return: "none",
+      });
+      expect(res.text).toContain('"verbatim":true');
+    };
+
+    const printableAscii = Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i)).join("");
+    const values = [
+      process.env.RAWCDP_E2E_EMAIL ?? "a.user-name01+tag@example.com",
+      `!@#$%^&*()-_=+[]{}|;:'",.<>/?~`,
+      printableAscii,
+      "Pä$$.wörd-日本語-🔐.end",
+    ];
+    const secretFile = join(secretDir, "verbatim.txt");
+    for (const value of values) {
+      for (const keystrokes of [true, false]) {
+        const typed = await executeAct(lifecycle, {
+          steps: [{ op: "type", target: { css: "#verbatim" }, text: value, keystrokes }],
+          return: "none",
+        });
+        expect(typed.isError).toBeUndefined();
+        await expectValue("verbatim", value);
+      }
+      mkdirSync(secretDir, { recursive: true });
+      writeFileSync(secretFile, `${value}\n`, { mode: 0o600 });
+      // undefined = the type_secret default (keystrokes)
+      for (const keystrokes of [undefined, false]) {
+        const typed = await executeAct(lifecycle, {
+          steps: [
+            { op: "type_secret", target: { css: "#verbatim-pw" }, secret_file: secretFile, keystrokes },
+          ],
+          return: "none",
+        });
+        expect(typed.isError).toBeUndefined();
+        await expectValue("verbatim-pw", value);
+      }
+    }
+
+    for (const keystrokes of [true, false]) {
+      await executeAct(lifecycle, {
+        steps: [
+          { op: "type", target: { css: "#verbatim-area" }, text: "a.b\tc\r\nd-e\nf", keystrokes },
+        ],
+        return: "none",
+      });
+      await expectValue("verbatim-area", "a.b\tc\nd-e\nf");
+    }
+  }, 60_000);
 });

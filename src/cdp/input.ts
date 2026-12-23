@@ -153,8 +153,11 @@ export async function dispatchWheel(
 export interface KeySpec {
   key: string;
   code: string;
+  /** Windows virtual-key code (NOT an ASCII code point). 0 when no physical key is known. */
   keyCode: number;
   text?: string;
+  /** True when producing `text` on a US-QWERTY layout requires Shift. */
+  shift?: boolean;
 }
 
 export type KeyModifierInput =
@@ -171,7 +174,6 @@ const KEY_MAP: Record<string, KeySpec> = {
   backspace: { key: "Backspace", code: "Backspace", keyCode: 8 },
   delete: { key: "Delete", code: "Delete", keyCode: 46 },
   space: { key: " ", code: "Space", keyCode: 32, text: " " },
-  " ": { key: " ", code: "Space", keyCode: 32, text: " " },
   arrowup: { key: "ArrowUp", code: "ArrowUp", keyCode: 38 },
   up: { key: "ArrowUp", code: "ArrowUp", keyCode: 38 },
   arrowdown: { key: "ArrowDown", code: "ArrowDown", keyCode: 40 },
@@ -186,6 +188,51 @@ const KEY_MAP: Record<string, KeySpec> = {
   pagedown: { key: "PageDown", code: "PageDown", keyCode: 34 },
   insert: { key: "Insert", code: "Insert", keyCode: 45 },
 };
+
+/**
+ * US-QWERTY non-letter printable keys: [unshifted, shifted, DOM code, Windows VK code].
+ * VK codes must never be derived from ASCII: "." is 46 === VK_DELETE, "'" is 39 === VK_RIGHT, etc.
+ */
+const US_SYMBOL_KEYS: ReadonlyArray<readonly [string, string, string, number]> = [
+  ["1", "!", "Digit1", 49],
+  ["2", "@", "Digit2", 50],
+  ["3", "#", "Digit3", 51],
+  ["4", "$", "Digit4", 52],
+  ["5", "%", "Digit5", 53],
+  ["6", "^", "Digit6", 54],
+  ["7", "&", "Digit7", 55],
+  ["8", "*", "Digit8", 56],
+  ["9", "(", "Digit9", 57],
+  ["0", ")", "Digit0", 48],
+  [";", ":", "Semicolon", 186],
+  ["=", "+", "Equal", 187],
+  [",", "<", "Comma", 188],
+  ["-", "_", "Minus", 189],
+  [".", ">", "Period", 190],
+  ["/", "?", "Slash", 191],
+  ["`", "~", "Backquote", 192],
+  ["[", "{", "BracketLeft", 219],
+  ["\\", "|", "Backslash", 220],
+  ["]", "}", "BracketRight", 221],
+  ["'", '"', "Quote", 222],
+];
+
+/** Every printable ASCII character (0x20-0x7E) -> its US-QWERTY key. */
+const US_CHAR_MAP: ReadonlyMap<string, KeySpec> = (() => {
+  const map = new Map<string, KeySpec>();
+  map.set(" ", { key: " ", code: "Space", keyCode: 32, text: " " });
+  for (let vk = 65; vk <= 90; vk++) {
+    const upper = String.fromCharCode(vk);
+    const lower = upper.toLowerCase();
+    map.set(lower, { key: lower, code: `Key${upper}`, keyCode: vk, text: lower });
+    map.set(upper, { key: upper, code: `Key${upper}`, keyCode: vk, text: upper, shift: true });
+  }
+  for (const [plain, shifted, code, keyCode] of US_SYMBOL_KEYS) {
+    map.set(plain, { key: plain, code, keyCode, text: plain });
+    map.set(shifted, { key: shifted, code, keyCode, text: shifted, shift: true });
+  }
+  return map;
+})();
 
 export const MODIFIER_BITS: Record<string, number> = {
   alt: 1,
@@ -220,6 +267,9 @@ export function parseKeyModifiers(input?: KeyModifierInput): number {
 }
 
 export function resolveKeySpec(keyToken: string): KeySpec {
+  const printable = US_CHAR_MAP.get(keyToken);
+  if (printable) return printable;
+
   const lower = keyToken.toLowerCase();
   const mapped = KEY_MAP[lower];
   if (mapped) return mapped;
@@ -229,21 +279,17 @@ export function resolveKeySpec(keyToken: string): KeySpec {
     return { key: `F${n}`, code: `F${n}`, keyCode: 111 + n };
   }
 
-  if (keyToken.length === 1) {
-    const ch = keyToken;
-    const upper = ch.toUpperCase();
-    const codePoint = upper.charCodeAt(0);
-    const isLetter = codePoint >= 65 && codePoint <= 90;
-    const isDigit = codePoint >= 48 && codePoint <= 57;
-    return {
-      key: ch,
-      code: isLetter ? `Key${upper}` : isDigit ? `Digit${ch}` : "",
-      keyCode: codePoint,
-      text: ch,
-    };
+  // Single character with no US-QWERTY key (Unicode, emoji, control chars): no VK code to claim.
+  if ([...keyToken].length === 1) {
+    return { key: keyToken, code: "", keyCode: 0, text: keyToken };
   }
 
   return { key: keyToken, code: keyToken, keyCode: 0 };
+}
+
+/** Text characters without a US-QWERTY key must go through Input.insertText, not a key event. */
+function needsTextInsertion(spec: KeySpec): boolean {
+  return spec.keyCode === 0 && spec.text !== undefined;
 }
 
 /**
@@ -264,6 +310,12 @@ export async function dispatchKeyPress(session: CdpSession, combo: string): Prom
   }
 
   const spec = resolveKeySpec(mainToken);
+  if (modifiers === 0 && needsTextInsertion(spec)) {
+    await session.send("Input.insertText", { text: spec.text });
+    return;
+  }
+  // A bare "A" or "!" implies Shift; explicit chords ("Control+A") keep exactly the modifiers given.
+  if (parts.length <= 1 && spec.shift) modifiers |= MODIFIER_BITS.shift!;
   const sendText = modifiers === 0 || modifiers === 8 ? spec.text : undefined;
 
   await session.send("Input.dispatchKeyEvent", {
@@ -316,6 +368,13 @@ export async function dispatchRemoteKey(
   }
 
   const spec = resolveKeySpec(mainToken);
+  if (modifiers === 0 && needsTextInsertion(spec)) {
+    await session.send("Input.insertText", { text: spec.text });
+    return;
+  }
+  if (parts.length <= 1 && opts.modifiers === undefined && spec.shift) {
+    modifiers |= MODIFIER_BITS.shift!;
+  }
   const code = opts.code || spec.code;
   const sendText = modifiers === 0 || modifiers === 8 ? spec.text : undefined;
 
@@ -358,7 +417,9 @@ export async function clearFocusedInput(session: CdpSession): Promise<void> {
 /**
  * Type text into the currently focused element using trusted CDP events.
  * - Default (keystrokes=false): fast Input.insertText (isTrusted: true)
- * - keystrokes=true: per-character keyDown/char/keyUp with natural cadence (for strict banking/React inputs)
+ * - keystrokes=true: per-character keyDown/char/keyUp with natural cadence (for strict banking/React inputs).
+ *   Characters with no US-QWERTY key (Unicode, emoji, tab) fall back to Input.insertText.
+ * Both modes produce the same text.
  */
 export async function dispatchTypeText(
   session: CdpSession,
@@ -370,28 +431,30 @@ export async function dispatchTypeText(
     return;
   }
 
-  for (const ch of text) {
-    if (ch === "\n" || ch === "\r") {
+  for (const ch of text.replace(/\r\n?/g, "\n")) {
+    if (ch === "\n") {
       await dispatchKeyPress(session, "Enter");
       continue;
     }
-    const spec = resolveKeySpec(ch);
-    await session.send("Input.dispatchKeyEvent", {
-      type: "keyDown",
-      key: spec.key,
-      code: spec.code,
-      windowsVirtualKeyCode: spec.keyCode,
-      nativeVirtualKeyCode: spec.keyCode,
-      text: ch,
-      unmodifiedText: ch,
-    });
-    await session.send("Input.dispatchKeyEvent", {
-      type: "keyUp",
-      key: spec.key,
-      code: spec.code,
-      windowsVirtualKeyCode: spec.keyCode,
-      nativeVirtualKeyCode: spec.keyCode,
-    });
+    const spec = US_CHAR_MAP.get(ch);
+    if (!spec) {
+      await session.send("Input.insertText", { text: ch });
+    } else {
+      const keyParams = {
+        modifiers: spec.shift ? MODIFIER_BITS.shift : 0,
+        key: spec.key,
+        code: spec.code,
+        windowsVirtualKeyCode: spec.keyCode,
+        nativeVirtualKeyCode: spec.keyCode,
+      };
+      await session.send("Input.dispatchKeyEvent", {
+        type: "keyDown",
+        ...keyParams,
+        text: ch,
+        unmodifiedText: ch,
+      });
+      await session.send("Input.dispatchKeyEvent", { type: "keyUp", ...keyParams });
+    }
     await sleep(Math.round(randBetween(14, 38)));
   }
 }

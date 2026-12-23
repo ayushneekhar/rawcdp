@@ -29,8 +29,11 @@ export declare function dispatchWheel(session: CdpSession, x: number, y: number,
 export interface KeySpec {
     key: string;
     code: string;
+    /** Windows virtual-key code (NOT an ASCII code point). 0 when no physical key is known. */
     keyCode: number;
     text?: string;
+    /** True when producing `text` on a US-QWERTY layout requires Shift. */
+    shift?: boolean;
 }
 export type KeyModifierInput = number | string[] | {
     alt?: boolean;
@@ -65,7 +68,9 @@ export declare function clearFocusedInput(session: CdpSession): Promise<void>;
 /**
  * Type text into the currently focused element using trusted CDP events.
  * - Default (keystrokes=false): fast Input.insertText (isTrusted: true)
- * - keystrokes=true: per-character keyDown/char/keyUp with natural cadence (for strict banking/React inputs)
+ * - keystrokes=true: per-character keyDown/char/keyUp with natural cadence (for strict banking/React inputs).
+ *   Characters with no US-QWERTY key (Unicode, emoji, tab) fall back to Input.insertText.
+ * Both modes produce the same text.
  */
 export declare function dispatchTypeText(session: CdpSession, text: string, opts?: {
     keystrokes?: boolean;

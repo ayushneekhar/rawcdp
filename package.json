@@ -46,7 +46,7 @@
     "build": "bun build src/main.ts --outdir dist --target node --format esm --minify-whitespace --minify-syntax --sourcemap=none && bun build src/index.ts --outdir dist --target node --format esm --minify-whitespace --minify-syntax --sourcemap=none && tsc && chmod +x dist/main.js",
     "typecheck": "tsc --noEmit",
     "test": "bun run test:unit",
-    "test:unit": "bun test tests/cdp-stealth.test.ts tests/secret-sandbox.test.ts tests/diff-and-pick.test.ts tests/browser-detect.test.ts tests/mcp-server.test.ts tests/handoff.test.ts",
+    "test:unit": "bun test tests/input-keys.test.ts tests/cdp-stealth.test.ts tests/secret-sandbox.test.ts tests/diff-and-pick.test.ts tests/browser-detect.test.ts tests/mcp-server.test.ts tests/handoff.test.ts",
     "test:e2e": "bun test tests/e2e-helium.test.ts",
     "test:all": "bun test"
   },

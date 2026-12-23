@@ -2,6 +2,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { chmodSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
+import { defaultSecretDirs } from "../src/config.ts";
 import {
   assertSafeNavigationUrl,
   readSandboxedSecretFile,
@@ -25,6 +26,14 @@ describe("Secret Sandbox & Prompt-Injection Defenses", () => {
     writeFileSync(p, "my-s3cr3t-OTP!\n", { mode: 0o600 });
     chmodSync(p, 0o600);
     expect(readSandboxedSecretFile(p, [sandboxRoot])).toBe("my-s3cr3t-OTP!");
+  });
+
+  test("default allowlist includes only the T3 Code one-use secret dir, not its credential parent", () => {
+    const secretsDir = join(homedir(), ".t3", "userdata", "secrets");
+    const dirs = defaultSecretDirs();
+    expect(dirs).toContain(join(secretsDir, "files"));
+    expect(dirs).not.toContain(secretsDir);
+    expect(dirs).not.toContain(homedir());
   });
 
   test("rejects world-readable (0644) and group-readable (0640) secret files", () => {

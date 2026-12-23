@@ -130,7 +130,7 @@ Start `rawcdp daemon --port 9223` (or install [`examples/rawcdp.service`](./exam
 - **Universal Chromium Auto-Detection:** Auto-discovers **Helium**, **Google Chrome**, **Chromium**, **Brave**, and **Edge** on Linux & macOS.
 - **Playwright-Grade Actionability Gate:** Visibility poll → scroll into view → 2-rAF bounding-box stability (`≤2px`) → `elementsFromPoint()` occlusion check naming the exact blocking modal/overlay → jittered `Input.dispatchMouseEvent` / React-safe `Ctrl+A`+`Backspace` + `isTrusted: true` typing.
 - **Cross-Origin OOPIFs, Open Shadow DOM & Dialog Safety:** Auto-attaches cross-origin iframes (`@fNeM`), pierces open Shadow DOM (`>>>`), runs `Emulation.setFocusEmulationEnabled`, and auto-handles `alert`/`confirm`/`beforeunload` dialogs without deadlocking CDP.
-- **Sandboxed `type_secret` & Security Controls:** `O_NOFOLLOW` atomic FD open + canonical `realpath` allowlist (`/tmp`, `$XDG_RUNTIME_DIR`, `$RAWCDP_SECRET_DIRS`) + `0600`/`0400` owner check + tab-scoped redaction across turns; constant-time SHA-256 `timingSafeEqual` Bearer auth; `Origin` anti-DNS-rebinding check; `file://`/`chrome://` navigation block; `save_to` output path sandbox; policy-safe CAPTCHA/bot-wall detection returning `{ status: "needs_human" }`.
+- **Sandboxed `type_secret` & Security Controls:** `O_NOFOLLOW` atomic FD open + canonical `realpath` allowlist (`/tmp`, `$XDG_RUNTIME_DIR`, `~/.t3/userdata/secrets/files`, `$RAWCDP_SECRET_DIRS`) + `0600`/`0400` owner check + tab-scoped redaction across turns; constant-time SHA-256 `timingSafeEqual` Bearer auth; `Origin` anti-DNS-rebinding check; `file://`/`chrome://` navigation block; `save_to` output path sandbox; policy-safe CAPTCHA/bot-wall detection returning `{ status: "needs_human" }`.
 
 ---
 

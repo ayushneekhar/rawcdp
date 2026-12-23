@@ -71,6 +71,8 @@ export function defaultSecretDirs(): string[] {
   add(tmpdir());
   add("/tmp");
   add(process.env.XDG_RUNTIME_DIR);
+  // T3 Code's one-use secret files. Only the `files` leaf: its parent holds long-lived credentials.
+  add(join(homedir(), ".t3", "userdata", "secrets", "files"));
   const extra = process.env.RAWCDP_SECRET_DIRS;
   if (extra) {
     const sep = platform() === "win32" ? ";" : ":";
