@@ -58,6 +58,22 @@ suite("Live Browser E2E (Isolated Temp Profile, Zero Runtime.enable)", () => {
       hostname: "127.0.0.1",
       fetch(req) {
         const u = new URL(req.url);
+        if (u.pathname === "/actions") {
+          return new Response(`<!doctype html><body>
+            <button id="partial">Repost</button>
+            <button id="word">Schedule post</button>
+            <button id="exact">Post</button>
+            <button id="xy" style="position:absolute;left:10px;top:100px;width:100px;height:40px">XY</button>
+            <div id="editor" contenteditable="true">Hello <span contenteditable="false">@Sam</span>tail</div>
+            <script>
+              for (const type of ["click", "dblclick"]) {
+                document.addEventListener(type, e => {
+                  document.body.dataset.events = (document.body.dataset.events || "") +
+                    e.target.id + ":" + type + e.detail + ",";
+                });
+              }
+            </script>`, { headers: { "content-type": "text/html" } });
+        }
         if (u.pathname === "/api/items") {
           const q = u.searchParams.get("q") ?? "";
           return Response.json({
@@ -420,6 +436,54 @@ suite("Live Browser E2E (Isolated Temp Profile, Zero Runtime.enable)", () => {
       fetch(`${httpServer.url}/mcp`, { method: "DELETE", headers: { authorization: `Bearer ${token}`, "mcp-session-id": sid2 } }),
     ]);
   }, 20_000);
+
+  test("name ranks exact Post before Schedule post and Repost, then applies index", async () => {
+    const target = { role: "button", name: " pOsT " };
+    const res = await executeAct(lifecycle, {
+      steps: [
+        { op: "goto", url: `http://127.0.0.1:${mainSrv.port}/actions` },
+        { op: "click", target },
+        { op: "click", target: { ...target, index: 1 } },
+        { op: "click", target: { ...target, index: 2 } },
+        { op: "eval", js: "document.body.dataset.events" },
+      ],
+      return: "none",
+    });
+    expect(res.text).toContain("exact:click1,word:click1,partial:click1,");
+  });
+
+  test("dblclick and dblclick_xy deliver two clicks and a native double click each", async () => {
+    const res = await executeAct(lifecycle, {
+      steps: [
+        { op: "goto", url: `http://127.0.0.1:${mainSrv.port}/actions` },
+        { op: "dblclick", target: { role: "button", name: "Post" } },
+        { op: "dblclick_xy", x: 60, y: 120 },
+        { op: "eval", js: "document.body.dataset.events" },
+      ],
+      return: "none",
+    });
+    expect(res.text).toContain("exact:click1,exact:click2,exact:dblclick2,xy:click1,xy:click2,xy:dblclick2,");
+  });
+
+  test("clear:false keeps the caret after a noneditable mention without clicking", async () => {
+    const res = await executeAct(lifecycle, {
+      steps: [
+        { op: "goto", url: `http://127.0.0.1:${mainSrv.port}/actions` },
+        { op: "eval", js: `(() => {
+          const editor = document.querySelector("#editor");
+          editor.focus();
+          document.getSelection().collapse(editor.lastChild, 0);
+        })()` },
+        { op: "type", target: "#editor", text: "!", clear: false },
+        { op: "eval", js: `({ text: document.querySelector("#editor").textContent,
+          clicked: !!document.body.dataset.events })` },
+      ],
+      return: "none",
+    });
+    expect(res.text).toContain("Hello @Sam!tail");
+    expect(res.text).toContain('"clicked":false');
+    expect(lifecycle.cdpClient?.stats.runtimeEnableAttempts).toBe(0);
+  });
 
   test("Tier-0 browser_fetch reads JSON with pick projection + Browser.close leaves zero SingletonLock", async () => {
     const fRes = await executeFetch(lifecycle, {

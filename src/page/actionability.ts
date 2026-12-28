@@ -4,6 +4,7 @@ import { resolveTarget, type ResolvedTarget, type TargetSpec } from "./resolver.
 
 export interface ActionablePoint {
   resolved: ResolvedTarget;
+  focusedContentEditable?: boolean;
   box: RectBox;
   x: number;
   y: number;
@@ -21,6 +22,7 @@ export class OcclusionError extends Error {
 
 interface GateResult {
   ok: boolean;
+  focusedContentEditable?: boolean;
   reason?: string;
   occludedBy?: { tag: string; role: string; text: string; cssPath: string };
   box?: RectBox;
@@ -172,9 +174,15 @@ export async function ensureActionable(
               height: Math.round(r2.height),
             };
 
+            const active = el.getRootNode().activeElement;
+            const focusedContentEditable = requireEditable && el.isContentEditable &&
+              (active === el || (active?.isContentEditable && active.contains(el) &&
+                el.contains(document.getSelection()?.focusNode)));
+
             if (!checkOcclusion) {
               return resolve({
                 ok: true,
+                focusedContentEditable,
                 box,
                 point: { x: Math.round(r2.x + r2.width / 2), y: Math.round(r2.y + r2.height / 2) },
               });
@@ -217,6 +225,7 @@ export async function ensureActionable(
               if (isSameOrInside(top, el)) {
                 return resolve({
                   ok: true,
+                  focusedContentEditable,
                   box,
                   point: { x: Math.round(pt.x), y: Math.round(pt.y) },
                 });
@@ -273,7 +282,7 @@ export async function ensureActionable(
         gate.box.x += model.content[0]!;
         gate.box.y += model.content[1]!;
       }
-      return { resolved, box: gate.box, x: pt.x, y: pt.y };
+      return { resolved, focusedContentEditable: gate.focusedContentEditable, box: gate.box, x: pt.x, y: pt.y };
     }
 
     // Fail fast on deterministic occlusion — tell the agent the EXACT blocking element!

@@ -44,7 +44,7 @@ function getFrameHandles(
 function matchesLocator(el: ExtractedElement, loc: SemanticLocator): boolean {
   if (loc.role && el.role.toLowerCase() !== loc.role.toLowerCase()) return false;
   if (loc.name) {
-    const needle = loc.name.toLowerCase();
+    const needle = loc.name.trim().toLowerCase();
     const hay = `${el.name} ${el.label ?? ""}`.toLowerCase();
     if (!hay.includes(needle)) return false;
   }
@@ -122,6 +122,8 @@ export async function resolveTarget(
   }
 
   // Live isolated-world semantic lookup (fast ~3-8ms, works mid-batch without full digest!)
+  const needle = target.name?.trim().toLowerCase() ?? "";
+  const word = new RegExp("\\b" + needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b");
   const liveMatch = await tab.isolated.evaluate<{
     cssPath: string;
     role: string;
@@ -130,7 +132,8 @@ export async function resolveTarget(
     `(() => {
       const loc = ${JSON.stringify(target)};
       const wantRole = (loc.role || "").toLowerCase();
-      const wantName = (loc.name || "").toLowerCase();
+      const wantName = ${JSON.stringify(needle)};
+      const word = new RegExp(${JSON.stringify(word.source)});
       const wantPh = (loc.placeholder || "").toLowerCase();
       const wantLabel = (loc.label || "").toLowerCase();
       const wantText = (loc.text || "").toLowerCase();
@@ -236,11 +239,13 @@ export async function resolveTarget(
           if (txt.length > wantText.length + 120 && el.childElementCount > 3) continue;
         }
 
-        matches.push({ el, role: role || el.tagName.toLowerCase(), name, exact: nameLow === wantName || ph === wantPh });
+        const rank = wantName
+          ? (nameLow === wantName ? 2 : word.test(nameLow) ? 1 : 0)
+          : Number(Boolean(wantPh) && ph === wantPh);
+        matches.push({ el, role: role || el.tagName.toLowerCase(), name, rank });
       }
 
-      // Prioritize exact matches over substring matches
-      matches.sort((a, b) => Number(b.exact) - Number(a.exact));
+      matches.sort((a, b) => b.rank - a.rank);
       const picked = matches[wantIndex];
       if (!picked) return null;
       return { cssPath: cssPath(picked.el), role: picked.role, name: picked.name };
@@ -261,6 +266,13 @@ export async function resolveTarget(
   if (opts.allowRefresh !== false) {
     const { snapshot } = await extractPageSnapshot(tab, { scope: "full" });
     const hits = snapshot.elements.filter((el) => matchesLocator(el, target));
+    if (needle) {
+      const rank = (el: ExtractedElement) => {
+        const names = [el.name, el.label ?? ""].map((value) => value.trim().toLowerCase());
+        return names.includes(needle) ? 2 : names.some((value) => word.test(value)) ? 1 : 0;
+      };
+      hits.sort((a, b) => rank(b) - rank(a));
+    }
     const picked = hits[target.index ?? 0];
     if (picked) {
       const handles = getFrameHandles(tab, picked.frameIndex);

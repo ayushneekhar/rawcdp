@@ -3,6 +3,7 @@ import { type RectBox } from "../cdp/input.ts";
 import { type ResolvedTarget, type TargetSpec } from "./resolver.ts";
 export interface ActionablePoint {
     resolved: ResolvedTarget;
+    focusedContentEditable?: boolean;
     box: RectBox;
     x: number;
     y: number;

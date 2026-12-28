@@ -13,12 +13,12 @@ export type ActStep = {
     url: string;
     wait_until?: "domcontentloaded" | "load" | "quiet";
 } | {
-    op: "click";
+    op: "click" | "dblclick";
     target: TargetSpec;
     button?: "left" | "right" | "middle";
     double?: boolean;
 } | {
-    op: "click_xy";
+    op: "click_xy" | "dblclick_xy";
     x: number;
     y: number;
     button?: "left" | "right" | "middle";

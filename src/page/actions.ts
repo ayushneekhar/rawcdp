@@ -44,8 +44,8 @@ export interface CaptureNetSpec {
 
 export type ActStep =
   | { op: "goto"; url: string; wait_until?: "domcontentloaded" | "load" | "quiet" }
-  | { op: "click"; target: TargetSpec; button?: "left" | "right" | "middle"; double?: boolean }
-  | { op: "click_xy"; x: number; y: number; button?: "left" | "right" | "middle"; double?: boolean }
+  | { op: "click" | "dblclick"; target: TargetSpec; button?: "left" | "right" | "middle"; double?: boolean }
+  | { op: "click_xy" | "dblclick_xy"; x: number; y: number; button?: "left" | "right" | "middle"; double?: boolean }
   | { op: "drag"; from: TargetSpec | [number, number]; to: TargetSpec | [number, number]; steps?: number }
   | { op: "type"; target: TargetSpec; text: string; clear?: boolean; submit?: boolean; keystrokes?: boolean }
   | { op: "type_secret"; target: TargetSpec; secret_file: string; clear?: boolean; submit?: boolean; keystrokes?: boolean }
@@ -250,24 +250,26 @@ export async function executeAct(
             break;
           }
 
+          case "dblclick":
           case "click": {
             const act = await ensureActionable(tab, step.target);
             await dispatchClick(act.resolved.session, act.x, act.y, {
               button: step.button,
-              double: step.double,
+              double: step.op === "dblclick" || step.double,
             });
             await waitForSmartSettle(tab, { maxSettleMs: settleMs });
-            stepSummaries.push(`click ${act.resolved.label} (${Math.round(performance.now() - st0)}ms)`);
+            stepSummaries.push(`${step.op} ${act.resolved.label} (${Math.round(performance.now() - st0)}ms)`);
             break;
           }
 
+          case "dblclick_xy":
           case "click_xy": {
             await dispatchClick(tab.session, step.x, step.y, {
               button: step.button,
-              double: step.double,
+              double: step.op === "dblclick_xy" || step.double,
             });
             await waitForSmartSettle(tab, { maxSettleMs: settleMs });
-            stepSummaries.push(`click_xy(${step.x},${step.y}) (${Math.round(performance.now() - st0)}ms)`);
+            stepSummaries.push(`${step.op}(${step.x},${step.y}) (${Math.round(performance.now() - st0)}ms)`);
             break;
           }
 
@@ -303,14 +305,16 @@ export async function executeAct(
 
           case "type": {
             const act = await ensureActionable(tab, step.target, { requireEditable: true });
-            await dispatchClick(act.resolved.session, act.x, act.y);
-            await focusResolvedElement(
-              tab,
-              act.resolved.cssPath,
-              act.resolved.backendNodeId,
-              act.resolved.session,
-              act.resolved.isolated
-            );
+            if (step.clear !== false || !act.focusedContentEditable) {
+              await dispatchClick(act.resolved.session, act.x, act.y);
+              await focusResolvedElement(
+                tab,
+                act.resolved.cssPath,
+                act.resolved.backendNodeId,
+                act.resolved.session,
+                act.resolved.isolated
+              );
+            }
             if (step.clear !== false) {
               await clearFocusedInput(act.resolved.session);
             }
