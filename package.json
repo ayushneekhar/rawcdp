@@ -1,6 +1,6 @@
 {
   "name": "rawcdp",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Fast, stealth raw-CDP browser daemon, Streamable HTTP / stdio MCP server, and CLI for AI agents — zero Playwright, zero Runtime.enable, zero runtime deps.",
   "license": "MIT",
   "type": "module",
