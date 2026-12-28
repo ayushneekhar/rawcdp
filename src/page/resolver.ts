@@ -34,11 +34,11 @@ function getFrameHandles(
   if (frameIndex === 0) {
     return { session: tab.session, isolated: tab.isolated };
   }
-  const oopif = tab.getOopifByFrameIndex(frameIndex);
-  if (!oopif) {
-    throw new Error(`OOPIF frame @f${frameIndex} is no longer attached`);
+  const child = tab.getChildFrame(frameIndex);
+  if (!child) {
+    throw new Error(`Frame @f${frameIndex} is no longer attached`);
   }
-  return { session: oopif.session, isolated: oopif.isolated };
+  return { session: child.session, isolated: child.isolated };
 }
 
 function matchesLocator(el: ExtractedElement, loc: SemanticLocator): boolean {
@@ -154,6 +154,7 @@ export async function resolveTarget(
         if (t === "TEXTAREA") return "textbox";
         if (t === "INPUT") {
           const it = (el.type || "text").toLowerCase();
+          if (it === "file") return "file";
           if (it === "checkbox") return "checkbox";
           if (it === "radio") return "radio";
           if (it === "submit" || it === "button" || it === "reset") return "button";

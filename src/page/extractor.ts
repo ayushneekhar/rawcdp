@@ -46,7 +46,7 @@ function buildWalkerExpression(scope: string, maxElements = 260): string {
     const INTERACTIVE_ROLES = new Set([
       "button", "link", "textbox", "searchbox", "combobox", "listbox", "option",
       "checkbox", "radio", "switch", "tab", "menuitem", "menuitemcheckbox",
-      "menuitemradio", "slider", "spinbutton", "treeitem"
+      "menuitemradio", "slider", "spinbutton", "treeitem", "gridcell", "row"
     ]);
     const CHROME_TAGS = new Set(["HEADER", "NAV", "FOOTER", "ASIDE"]);
     const CHROME_ROLES = new Set(["banner", "navigation", "contentinfo", "complementary"]);
@@ -189,6 +189,7 @@ function buildWalkerExpression(scope: string, maxElements = 260): string {
       if (tag === "SUMMARY") return "button";
       if (tag === "INPUT") {
         const t = (el.type || "text").toLowerCase();
+        if (t === "file") return "file";
         if (t === "checkbox") return "checkbox";
         if (t === "radio") return "radio";
         if (t === "submit" || t === "button" || t === "reset") return "button";
@@ -211,7 +212,7 @@ function buildWalkerExpression(scope: string, maxElements = 260): string {
       // ignore non-modal corner toasts/chat/cookie banners with role="dialog" so main page content isn't hidden.
       const openDialog = Array.from(document.querySelectorAll('dialog[open], [role="dialog"][aria-modal="true"], [role="alertdialog"]'))
         .reverse()
-        .find((d) => isVisible(d) && d.querySelector("button, a[href], input, select, textarea, [role=button], [role=link]"));
+        .find((d) => isVisible(d) && d.querySelector("iframe, button, a[href], input, select, textarea, [role=button], [role=link]"));
       if (openDialog) {
         root = openDialog;
         scopeUsed = "dialog";
@@ -322,7 +323,8 @@ function buildWalkerExpression(scope: string, maxElements = 260): string {
         }
 
         let collected = false;
-        if ((isSemanticInteractive || isNonAriaClickable) && isVisible(el)) {
+        // Hidden file inputs are actionable through DOM.setFileInputFiles.
+        if ((isSemanticInteractive || isNonAriaClickable) && (isVisible(el) || (tag === "INPUT" && el.type === "file"))) {
           const r = el.getBoundingClientRect();
           const role = inferRole(el);
           const name = getAccessibleName(el);
@@ -502,7 +504,7 @@ export interface ExtractSnapshotResult {
 /**
  * Hybrid 15-25ms Extractor:
  * 1. Isolated-world JS walker on main frame (+ open Shadow DOM + non-ARIA cursor:pointer clickables)
- * 2. Parallel isolated-world walk on every attached cross-origin OOPIF (`@fNeM`)
+ * 2. Parallel isolated-world walk on each local or out-of-process child frame (`@fNeM`)
  * 3. Selective CDP closed-Shadow fallback only when closed shadow candidates are present
  */
 export async function extractPageSnapshot(
@@ -513,9 +515,10 @@ export async function extractPageSnapshot(
   const scope = opts.scope ?? "auto";
   const maxElements = opts.maxElements ?? 240;
 
-  const mainRaw = await tab.isolated.evaluate<RawWalkerOutput>(
-    buildWalkerExpression(scope, maxElements)
-  );
+  const [mainRaw, frames] = await Promise.all([
+    tab.isolated.evaluate<RawWalkerOutput>(buildWalkerExpression(scope, maxElements)),
+    tab.childFrames(),
+  ]);
 
   const elements: ExtractedElement[] = mainRaw.elements.map((el, i) => ({
     ...el,
@@ -526,31 +529,26 @@ export async function extractPageSnapshot(
 
   let source: "isolated-js" | "hybrid-cdp" = "isolated-js";
 
-  // Walk cross-origin OOPIFs in parallel (@fNeM)
-  if (tab.oopifs.size > 0) {
-    const oopifList = [...tab.oopifs.values()];
-    const results = await Promise.allSettled(
-      oopifList.map(async (oopif) => {
-        const raw = await oopif.isolated.evaluate<RawWalkerOutput>(
-          buildWalkerExpression("full", 60),
-          { timeoutMs: 4000 }
-        );
-        return { oopif, raw };
-      })
+  const results = await Promise.allSettled(frames.map(async (frame) => {
+    const raw = await frame.isolated.evaluate<RawWalkerOutput>(
+      buildWalkerExpression("full", maxElements), { timeoutMs: 4000 }
     );
-    for (const r of results) {
-      if (r.status !== "fulfilled" || !r.value.raw) continue;
-      const { oopif, raw } = r.value;
-      if (raw.elements.length > 0) source = "hybrid-cdp";
-      raw.elements.forEach((el, idx) => {
-        elements.push({
-          ...el,
-          ref: `@f${oopif.frameIndex}e${idx + 1}`,
-          frameIndex: oopif.frameIndex,
-          sessionId: oopif.sessionId,
-        });
+    return { frame, raw };
+  }));
+  for (const r of results) {
+    if (r.status !== "fulfilled" || !r.value.raw) continue;
+    const { frame, raw } = r.value;
+    if (!tab.getChildFrame(frame.frameIndex)) continue;
+    if (raw.elements.length > 0) source = "hybrid-cdp";
+    raw.elements.forEach((el, idx) => {
+      elements.push({
+        ...el,
+        ref: `@f${frame.frameIndex}e${idx + 1}`,
+        frameIndex: frame.frameIndex,
+        frameId: frame.frameId,
+        sessionId: frame.sessionId,
       });
-    }
+    });
   }
 
   // Selective closed Shadow DOM augmentation ONLY if needed
@@ -585,7 +583,7 @@ export async function extractPageSnapshot(
     alerts: mainRaw.alerts,
     elements,
     webMcpTools,
-    frameCount: 1 + tab.oopifs.size,
+    frameCount: 1 + frames.length,
     extractionMs: Number((performance.now() - t0).toFixed(1)),
     source,
   };

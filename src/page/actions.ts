@@ -25,7 +25,8 @@ import {
   summarizeJsonShape,
   type AssetBlockMode,
 } from "./network.ts";
-import { resolveTarget, type TargetSpec } from "./resolver.ts";
+import type { TargetSpec } from "./resolver.ts";
+import { uploadFiles } from "./upload.ts";
 import {
   assertSafeNavigationUrl,
   readSandboxedSecretFile,
@@ -416,32 +417,10 @@ export async function executeAct(
           }
 
           case "upload": {
-            const resolved = await resolveTarget(tab, step.target);
-            let nodeId: number | undefined;
-            let backendNodeId = resolved.backendNodeId;
-            if (!backendNodeId && resolved.cssPath) {
-              const doc = await resolved.session.send<{ root: { nodeId: number } }>(
-                "DOM.getDocument",
-                { depth: 1 }
-              );
-              const q = await resolved.session.send<{ nodeId: number }>("DOM.querySelector", {
-                nodeId: doc.root.nodeId,
-                selector: resolved.cssPath,
-              });
-              nodeId = q.nodeId;
-            }
-            if (!nodeId && !backendNodeId) {
-              throw new Error(`Could not resolve file input node for ${resolved.label}`);
-            }
-            await resolved.session.send(
-              "DOM.setFileInputFiles",
-              backendNodeId
-                ? { files: step.files, backendNodeId }
-                : { files: step.files, nodeId }
-            );
+            const label = await uploadFiles(tab, step.target, step.files);
             await waitForSmartSettle(tab, { maxSettleMs: settleMs });
             stepSummaries.push(
-              `upload ${step.files.length} file(s) -> ${resolved.label} (${Math.round(performance.now() - st0)}ms)`
+              `upload ${step.files.length} file(s) -> ${label} (${Math.round(performance.now() - st0)}ms)`
             );
             break;
           }

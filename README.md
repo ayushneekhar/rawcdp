@@ -113,7 +113,7 @@ Start `rawcdp daemon --port 9223` (or install [`examples/rawcdp.service`](./exam
 
 ## The 5 Lean MCP Tools (~827 Schema Tokens)
 
-1. **`browser_act`** — Execute 1..N steps in a single turn (`goto`, `click`, `click_xy`, `drag`, `type`, `type_secret`, `press`, `select`, `hover`, `scroll`, `upload`, `wait`, `wait_net`, `wait_download`, `capture_net`, `extract`, `eval`, `back`, `forward`, `reload`, `screenshot`). Accepts snapshot refs (`@e3`, `@f1e2` for OOPIFs) **and** live semantic locators (`{ role, name, placeholder, text, css, label, index }`) resolved between batch steps. Returns inline `+`/`-`/`~` structural diffs, captured XHR JSON, dialogs, popups, and completed downloads.
+1. **`browser_act`** — Execute 1..N steps in a single turn (`goto`, `click`, `click_xy`, `drag`, `type`, `type_secret`, `press`, `select`, `hover`, `scroll`, `upload`, `wait`, `wait_net`, `wait_download`, `capture_net`, `extract`, `eval`, `back`, `forward`, `reload`, `screenshot`). Accepts snapshot refs (`@e3`, `@f1e2` for child frames) **and** live semantic locators (`{ role, name, placeholder, text, css, label, index }`) resolved between batch steps. Returns inline `+`/`-`/`~` structural diffs, captured XHR JSON, dialogs, popups, and completed downloads.
 2. **`browser_inspect`** — Inline compact `main`-scoped interactive digest (`@eN`), full-page mode, `find`, structured extraction (`text`, `markdown`, `table`, `links`, `webmcp`), or Set-of-Mark annotated `screenshot(annotate: true)` for `<canvas>` / map widgets.
 3. **`browser_net`** — Query/project (`pick` dot/bracket paths like `items[0:10].{name, price}`) captured XHR/fetch JSON responses from the bounded ring buffer, or toggle C++ `Network.setBlockedURLs` (`block_assets: "none" | "media" | "strict"`).
 4. **`browser_tabs`** — List, open, focus, close tabs, handle popups, and run **`fanout`** (parallel multi-URL scrapes across bounded worker tabs that auto-close cleanly).
@@ -122,6 +122,16 @@ Start `rawcdp daemon --port 9223` (or install [`examples/rawcdp.service`](./exam
 *(Optional Tier-0 `browser_fetch` tool can be enabled with `--enable-fetch` or used directly via `rawcdp fetch <url>`.)*
 
 ---
+
+## Uploads in embedded file pickers
+
+Use `browser_inspect` to find the file input or Browse button. Pass its ref to `upload` in the same tab. For example, a button inside a picker can be targeted with this step.
+
+```json
+{ "op": "upload", "target": "@f1e3", "files": ["/absolute/path/report.pdf"] }
+```
+
+A CSS target such as `{"css":"input[type=file]"}` searches the main document first, then child frames. Hidden inputs work directly. If the input is created on demand, target the button by ref, CSS, or name. The generic file selector can also use a single Browse, Choose File, or Select File button automatically. If several frames match, use the intended frame ref.
 
 ## Architecture & Hardening Highlights
 
@@ -140,8 +150,8 @@ Start `rawcdp daemon --port 9223` (or install [`examples/rawcdp.service`](./exam
 bun install        # TypeScript devDependencies only (0 runtime deps)
 bun run typecheck  # strict tsc --noEmit
 bun run build      # builds dist/main.js, dist/index.js, and dist/*.d.ts
-bun run test       # fast default: 23 unit + mock-CDP tests (~45 ms)
-bun run test:e2e   # 9 live isolated-browser E2E tests (~5.5 s)
+bun run test       # unit + mock-CDP tests
+bun run test:e2e   # live isolated-browser E2E tests
 bun run test:all   # full suite
 ```
 

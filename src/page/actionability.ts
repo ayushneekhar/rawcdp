@@ -44,6 +44,7 @@ export async function ensureActionable(
   tab: TabController,
   target: TargetSpec,
   opts: {
+    resolved?: ResolvedTarget;
     requireEditable?: boolean;
     timeoutMs?: number;
     checkOcclusion?: boolean;
@@ -59,7 +60,7 @@ export async function ensureActionable(
   while (Date.now() < deadline) {
     let resolved: ResolvedTarget;
     try {
-      resolved = await resolveTarget(tab, target, { allowRefresh: true });
+      resolved = opts.resolved ?? await resolveTarget(tab, target, { allowRefresh: true });
     } catch (err) {
       lastError = err instanceof Error ? err.message : String(err);
       await sleep(80);
@@ -257,6 +258,21 @@ export async function ensureActionable(
               ),
             }
           : gate.point;
+      // Local iframe DOM rects use the iframe viewport, but CDP dispatches
+      // input in session coordinates. The owner's content quad excludes borders.
+      const frame = tab.getChildFrame(resolved.frameIndex);
+      if (frame?.localChild) {
+        const { backendNodeId } = await frame.session.send<{ backendNodeId: number }>(
+          "DOM.getFrameOwner", { frameId: frame.frameId }
+        );
+        const { model } = await frame.session.send<{ model: { content: number[] } }>(
+          "DOM.getBoxModel", { backendNodeId }
+        );
+        pt.x += model.content[0]!;
+        pt.y += model.content[1]!;
+        gate.box.x += model.content[0]!;
+        gate.box.y += model.content[1]!;
+      }
       return { resolved, box: gate.box, x: pt.x, y: pt.y };
     }
 

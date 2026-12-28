@@ -1,6 +1,6 @@
 export interface ExtractedElement {
   ref: string; // "@e1" or "@f1e3"
-  frameIndex: number; // 0 = main frame, 1+ = OOPIF index
+  frameIndex: number; // 0 = main frame, 1+ = child frame index
   frameId?: string;
   sessionId?: string;
   tag: string;

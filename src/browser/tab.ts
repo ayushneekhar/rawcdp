@@ -5,13 +5,24 @@ import type { ExtractedElement, PageDigestSnapshot } from "../page/diff.ts";
 import { SecretRedactor } from "../page/secret.ts";
 import { applyHeadlessStealth } from "./stealth.ts";
 
-export interface OopifTarget {
+interface FrameTree {
+  frame: { id: string; url: string };
+  childFrames?: FrameTree[];
+}
+
+export interface FrameHandle {
+  frameId: string;
+  localChild: boolean;
   frameIndex: number;
-  targetId: string;
   sessionId: string;
   url: string;
   session: CdpSession;
   isolated: IsolatedWorldManager;
+}
+
+export interface OopifTarget extends FrameHandle {
+  targetId: string;
+  parentSessionId: string;
 }
 
 export interface WebMcpToolInfo {
@@ -62,7 +73,9 @@ export class TabController {
   private readonly pendingDialogs: string[] = [];
   private readonly pendingPopups: PopupNotice[] = [];
   private readonly unsubs: Array<() => void> = [];
-  private oopifCounter = 0;
+  private frameCounter = 0;
+  private readonly localFrames = new Map<string, FrameHandle>();
+  private readonly attaching = new Map<string, Promise<void>>();
   private queueTail: Promise<unknown> = Promise.resolve();
   private disposed = false;
 
@@ -140,49 +153,7 @@ export class TabController {
       })
     );
 
-    // Cross-origin OOPIF auto-attach (verified zero Runtime.enable)
-    this.unsubs.push(
-      this.session.on("Target.attachedToTarget", (params) => {
-        const childSessionId = String(params.sessionId ?? "");
-        const info = (params.targetInfo ?? {}) as {
-          targetId?: string;
-          type?: string;
-          url?: string;
-        };
-        if (!childSessionId || info.type !== "iframe") return;
-        void this.attachOopif(childSessionId, info.targetId ?? "", info.url ?? "");
-      })
-    );
-
-    this.unsubs.push(
-      this.session.on("Target.detachedFromTarget", (params) => {
-        const childSessionId = String(params.sessionId ?? "");
-        const oopif = this.oopifs.get(childSessionId);
-        if (oopif) {
-          oopif.isolated.dispose();
-          this.client.clearSessionListeners(childSessionId);
-          this.oopifs.delete(childSessionId);
-        }
-      })
-    );
-
-    await this.session
-      .send("Target.setAutoAttach", {
-        autoAttach: true,
-        waitForDebuggerOnStart: false,
-        flatten: true,
-        filter: [{ type: "iframe", exclude: false }],
-      })
-      .catch(() => {
-        // Fallback without filter on older Chromium
-        return this.session
-          .send("Target.setAutoAttach", {
-            autoAttach: true,
-            waitForDebuggerOnStart: false,
-            flatten: true,
-          })
-          .catch(() => {});
-      });
+    await this.watchFrames(this.session);
 
     // Passive Chromium 156 WebMCP discovery (fails silently on older Chromium)
     if (this.enableWebMcp) {
@@ -217,53 +188,119 @@ export class TabController {
     }
   }
 
-  private async attachOopif(
-    childSessionId: string,
-    targetId: string,
-    url: string
-  ): Promise<void> {
-    if (this.disposed || this.oopifs.has(childSessionId)) return;
-    const childSession = this.client.session(childSessionId);
-    const childIsolated = new IsolatedWorldManager(childSession);
-    const frameIndex = ++this.oopifCounter;
-    const oopif: OopifTarget = {
-      frameIndex,
-      targetId,
-      sessionId: childSessionId,
-      url,
-      session: childSession,
-      isolated: childIsolated,
-    };
-    this.oopifs.set(childSessionId, oopif);
+  // Flattened events still arrive on the immediate parent session. Install
+  // listeners before enabling auto-attach, including on every nested OOPIF.
+  private async watchFrames(session: CdpSession): Promise<void> {
+    session.on("Target.attachedToTarget", ({ sessionId, targetInfo }) => {
+      const info = targetInfo as { targetId?: string; type?: string; url?: string } | undefined;
+      if (this.disposed || info?.type !== "iframe" || !info.targetId) return;
+      if (typeof sessionId !== "string" || this.oopifs.has(sessionId)) return;
+      const child = this.client.session(sessionId);
+      const frame: OopifTarget = {
+        frameIndex: ++this.frameCounter,
+        frameId: info.targetId,
+        targetId: info.targetId,
+        sessionId,
+        parentSessionId: session.sessionId,
+        localChild: false,
+        url: info.url ?? "",
+        session: child,
+        isolated: new IsolatedWorldManager(child),
+      };
+      this.oopifs.set(sessionId, frame);
+      const ready = Promise.all([
+        this.watchFrames(child),
+        child.send("Page.enable", {}, 5000).catch(() => {}),
+        child.send("DOM.enable", {}, 5000).catch(() => {}),
+        this.headlessRawUa && applyHeadlessStealth(child, this.headlessRawUa).catch(() => {}),
+      ]).then(() => { this.attaching.delete(sessionId); });
+      this.attaching.set(sessionId, ready);
+    });
+    session.on("Target.detachedFromTarget", ({ sessionId }) => {
+      if (typeof sessionId === "string") this.detachOopif(sessionId);
+    });
+    session.on("Page.frameDetached", ({ frameId }) => {
+      const frame = this.localFrames.get(String(frameId));
+      if (frame?.session === session) this.dropLocalFrame(frame);
+    });
 
-    try {
-      await childSession.send("Page.enable", {}, 5000);
-      await childSession.send("DOM.enable", {}, 5000).catch(() => {});
-      if (this.headlessRawUa) {
-        await applyHeadlessStealth(childSession, this.headlessRawUa).catch(() => {});
-      }
-      await childSession
-        .send(
-          "Target.setAutoAttach",
-          {
-            autoAttach: true,
-            waitForDebuggerOnStart: false,
-            flatten: true,
-            filter: [{ type: "iframe", exclude: false }],
-          },
-          5000
-        )
-        .catch(() => {});
-    } catch {
-      // OOPIF may have navigated or detached rapidly
+    const options = { autoAttach: true, waitForDebuggerOnStart: false, flatten: true };
+    await session.send("Target.setAutoAttach", {
+      ...options, filter: [{ type: "iframe", exclude: false }],
+    }, 5000).catch(() => session.send("Target.setAutoAttach", options, 5000).catch(() => {}));
+  }
+
+  private dropLocalFrame(frame: FrameHandle): void {
+    frame.isolated.dispose();
+    this.localFrames.delete(frame.frameId);
+  }
+
+  private detachOopif(sessionId: string): void {
+    const frame = this.oopifs.get(sessionId);
+    if (!frame) return;
+    this.oopifs.delete(sessionId);
+    this.attaching.delete(sessionId);
+    for (const child of this.oopifs.values()) {
+      if (child.parentSessionId === sessionId) this.detachOopif(child.sessionId);
     }
+    for (const child of this.localFrames.values()) {
+      if (child.sessionId === sessionId) this.dropLocalFrame(child);
+    }
+    frame.isolated.dispose();
+    this.client.clearSessionListeners(sessionId);
+  }
+
+  // Same-site frames (including cross-origin frames) can share a renderer.
+  // Page.getFrameTree is scoped to its session, so we never adopt another
+  // tab's targets from a browser-wide Target.getTargets listing.
+  async childFrames(): Promise<FrameHandle[]> {
+    // Include descendants attached during parent initialization, without
+    // waiting indefinitely for a page that continuously creates new frames.
+    const deadline = Date.now() + 5000;
+    while (this.attaching.size && Date.now() < deadline) await Promise.all(this.attaching.values());
+    const roots = [this.session, ...Array.from(this.oopifs.values(), (f) => f.session)];
+    await Promise.all(roots.map(async (session) => {
+      const result = await session.send<{ frameTree: FrameTree }>("Page.getFrameTree", {}, 4000)
+        .catch(() => undefined);
+      const root = result?.frameTree;
+      const owner = this.oopifs.get(session.sessionId);
+      if (!root || this.disposed || (session !== this.session && !owner)) return;
+      if (owner) {
+        owner.frameId = root.frame.id;
+        owner.url = root.frame.url;
+      }
+      const seen = new Set<string>();
+      const visit = ({ frame, childFrames }: FrameTree) => {
+        seen.add(frame.id);
+        const existing = this.localFrames.get(frame.id);
+        if (existing?.session === session) {
+          existing.url = frame.url;
+        } else {
+          if (existing) this.dropLocalFrame(existing);
+          this.localFrames.set(frame.id, {
+            frameIndex: ++this.frameCounter, frameId: frame.id, url: frame.url,
+            session, sessionId: session.sessionId, localChild: true,
+            isolated: new IsolatedWorldManager(session, frame.id),
+          });
+        }
+        childFrames?.forEach(visit);
+      };
+      root.childFrames?.forEach(visit);
+      for (const f of this.localFrames.values()) {
+        if (f.session === session && !seen.has(f.frameId)) this.dropLocalFrame(f);
+      }
+    }));
+    return [...this.oopifs.values(), ...this.localFrames.values()];
   }
 
   getOopifByFrameIndex(frameIndex: number): OopifTarget | undefined {
-    for (const o of this.oopifs.values()) {
-      if (o.frameIndex === frameIndex) return o;
-    }
+    for (const f of this.oopifs.values()) if (f.frameIndex === frameIndex) return f;
     return undefined;
+  }
+
+  getChildFrame(frameIndex: number): FrameHandle | undefined {
+    for (const f of this.localFrames.values()) if (f.frameIndex === frameIndex) return f;
+    return this.getOopifByFrameIndex(frameIndex);
   }
 
   recordPopup(tabId: string, url: string): void {
@@ -301,7 +338,7 @@ export class TabController {
 
   getAllFrameUrls(): string[] {
     const urls: string[] = [this.url];
-    for (const o of this.oopifs.values()) {
+    for (const o of [...this.oopifs.values(), ...this.localFrames.values()]) {
       if (o.url) urls.push(o.url);
     }
     return urls;
@@ -340,6 +377,8 @@ export class TabController {
       this.client.clearSessionListeners(o.sessionId);
     }
     this.oopifs.clear();
+    this.attaching.clear();
+    for (const f of this.localFrames.values()) this.dropLocalFrame(f);
     this.client.clearSessionListeners(this.sessionId);
   }
 }

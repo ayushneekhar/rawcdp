@@ -3,13 +3,18 @@ import { IsolatedWorldManager } from "../cdp/isolated-eval.ts";
 import { NetworkTap } from "../page/network.ts";
 import type { ExtractedElement, PageDigestSnapshot } from "../page/diff.ts";
 import { SecretRedactor } from "../page/secret.ts";
-export interface OopifTarget {
+export interface FrameHandle {
+    frameId: string;
+    localChild: boolean;
     frameIndex: number;
-    targetId: string;
     sessionId: string;
     url: string;
     session: CdpSession;
     isolated: IsolatedWorldManager;
+}
+export interface OopifTarget extends FrameHandle {
+    targetId: string;
+    parentSessionId: string;
 }
 export interface WebMcpToolInfo {
     name: string;
@@ -60,14 +65,20 @@ export declare class TabController {
     private readonly pendingDialogs;
     private readonly pendingPopups;
     private readonly unsubs;
-    private oopifCounter;
+    private frameCounter;
+    private readonly localFrames;
+    private readonly attaching;
     private queueTail;
     private disposed;
     constructor(client: CdpClient, targetId: string, sessionId: string, daemonOwned: boolean, headlessRawUa?: string | undefined, enableWebMcp?: boolean);
     get isDisposed(): boolean;
     init(): Promise<void>;
-    private attachOopif;
+    private watchFrames;
+    private dropLocalFrame;
+    private detachOopif;
+    childFrames(): Promise<FrameHandle[]>;
     getOopifByFrameIndex(frameIndex: number): OopifTarget | undefined;
+    getChildFrame(frameIndex: number): FrameHandle | undefined;
     recordPopup(tabId: string, url: string): void;
     drainDialogs(): string[];
     drainPopups(): PopupNotice[];

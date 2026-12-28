@@ -22,6 +22,7 @@ export declare class OcclusionError extends Error {
  *    failing fast with exact blocking element identity if occluded!
  */
 export declare function ensureActionable(tab: TabController, target: TargetSpec, opts?: {
+    resolved?: ResolvedTarget;
     requireEditable?: boolean;
     timeoutMs?: number;
     checkOcclusion?: boolean;

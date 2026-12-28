@@ -27,7 +27,7 @@ export const CORE_MCP_TOOLS: McpToolDefinition[] = [
   {
     name: "browser_act",
     description:
-      "Batch 1..N steps in 1 turn; returns inline +/-/~ diff or XHR JSON. target='@eN'|'@fNeM'|{role,name,placeholder,text,css,label}. Step params: goto(url), click(target), click_xy(x,y), drag(from,to), type(target,text,clear?,submit?), type_secret(target,secret_file,submit?), press(key), select(target,value|label), hover(target), scroll(direction,pages?), upload(target,files), wait(text|url_contains|selector|ms), wait_net(url_pattern), wait_download(filename_pattern?), capture_net(url_pattern,pick?), extract(mode|selector), eval(js), back|forward|reload, screenshot(annotate?).",
+      "Batch 1..N steps in 1 turn; returns inline +/-/~ diff or XHR JSON. target='@eN'|'@fNeM'|{role,name,placeholder,text,css,label}. Step params: goto(url), click(target), click_xy(x,y), drag(from,to), type(target,text,clear?,submit?), type_secret(target,secret_file,submit?), press(key), select(target,value|label), hover(target), scroll(direction,pages?), upload(target,files) for file inputs or Browse buttons across frames, wait(text|url_contains|selector|ms), wait_net(url_pattern), wait_download(filename_pattern?), capture_net(url_pattern,pick?), extract(mode|selector), eval(js), back|forward|reload, screenshot(annotate?).",
     inputSchema: {
       type: "object",
       required: ["steps"],
@@ -46,7 +46,7 @@ export const CORE_MCP_TOOLS: McpToolDefinition[] = [
   {
     name: "browser_inspect",
     description:
-      "Inline inspect: main-scoped @eN digest, find(query), extract(text|markdown|table|links|webmcp), or screenshot(annotate=true).",
+      "Inline inspect: @eN and child-frame @fNeM digest, find(query), extract(text|markdown|table|links|webmcp), or screenshot(annotate=true).",
     inputSchema: {
       type: "object",
       properties: {

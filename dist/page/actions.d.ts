@@ -1,7 +1,7 @@
 import type { BrowserLifecycle } from "../browser/lifecycle.ts";
 import type { BrowserMode } from "../config.ts";
 import { type AssetBlockMode } from "./network.ts";
-import { type TargetSpec } from "./resolver.ts";
+import type { TargetSpec } from "./resolver.ts";
 export interface CaptureNetSpec {
     url_pattern: string;
     pick?: string;

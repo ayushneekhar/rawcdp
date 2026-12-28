@@ -7,7 +7,7 @@ export interface ExtractSnapshotResult {
 /**
  * Hybrid 15-25ms Extractor:
  * 1. Isolated-world JS walker on main frame (+ open Shadow DOM + non-ARIA cursor:pointer clickables)
- * 2. Parallel isolated-world walk on every attached cross-origin OOPIF (`@fNeM`)
+ * 2. Parallel isolated-world walk on each local or out-of-process child frame (`@fNeM`)
  * 3. Selective CDP closed-Shadow fallback only when closed shadow candidates are present
  */
 export declare function extractPageSnapshot(tab: TabController, opts?: {

@@ -19,7 +19,7 @@ export class IsolatedWorldManager {
   private mainFrameId?: string;
   private readonly unsubs: Array<() => void> = [];
 
-  constructor(private readonly session: CdpSession) {
+  constructor(private readonly session: CdpSession, private readonly boundFrameId?: string) {
     this.unsubs.push(
       session.on("Page.frameNavigated", (params) => {
         const frame = params.frame as { id?: string; parentId?: string } | undefined;
@@ -56,6 +56,7 @@ export class IsolatedWorldManager {
   }
 
   async getMainFrameId(): Promise<string> {
+    if (this.boundFrameId) return this.boundFrameId;
     if (this.mainFrameId) return this.mainFrameId;
     const res = await this.session.send<{ frameTree?: { frame?: { id?: string } } }>(
       "Page.getFrameTree"

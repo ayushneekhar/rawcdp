@@ -10,10 +10,11 @@ import type { CdpSession } from "./client.ts";
  */
 export declare class IsolatedWorldManager {
     private readonly session;
+    private readonly boundFrameId?;
     private readonly cache;
     private mainFrameId?;
     private readonly unsubs;
-    constructor(session: CdpSession);
+    constructor(session: CdpSession, boundFrameId?: string | undefined);
     dispose(): void;
     invalidate(frameId?: string): void;
     getMainFrameId(): Promise<string>;
