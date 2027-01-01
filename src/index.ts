@@ -45,7 +45,13 @@ export {
   SecretRedactor,
   SecretSandboxError,
 } from "./page/secret.ts";
-export { ensureActionable, OcclusionError } from "./page/actionability.ts";
+export {
+  ensureActionable,
+  OcclusionError,
+  StaleRefError,
+  DisabledElementError,
+  type OcclusionDetails,
+} from "./page/actionability.ts";
 export { resolveTarget, type SemanticLocator, type TargetSpec } from "./page/resolver.ts";
 export { waitForSmartSettle } from "./page/settle.ts";
 export {

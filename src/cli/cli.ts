@@ -154,6 +154,30 @@ GLOBAL OPTIONS:
   --disable-helium-noise      Pass --disable-features=HeliumNoise when launching Helium
 `;
 
+export function normalizeToolResult(raw: unknown): ToolResult {
+  if (!raw || typeof raw !== "object") {
+    return { text: String(raw ?? "Empty response from daemon"), isError: true };
+  }
+  const obj = raw as Record<string, unknown>;
+  const text =
+    typeof obj.text === "string"
+      ? obj.text
+      : typeof obj.error === "string"
+        ? `ERROR: ${obj.error}`
+        : JSON.stringify(obj);
+  const isError =
+    obj.isError === true ||
+    obj.is_error === true ||
+    obj.ok === false ||
+    (typeof obj.error === "string" && obj.error.length > 0) ||
+    /^ERROR(?:\s+\[step \d+\/\d+\])?:/.test(text);
+  const image =
+    obj.image && typeof obj.image === "object"
+      ? (obj.image as ToolResult["image"])
+      : undefined;
+  return isError ? { text, image, isError: true } : { text, image };
+}
+
 async function callDaemonOrLocal(
   config: PilotConfig,
   toolName: string,
@@ -175,13 +199,19 @@ async function callDaemonOrLocal(
         const errText = await resp.text();
         return { text: `Daemon HTTP ${resp.status}: ${errText}`, isError: true };
       }
-      return (await resp.json()) as ToolResult;
+      let parsed: unknown;
+      try {
+        parsed = await resp.json();
+      } catch {
+        return { text: `Daemon returned invalid JSON (HTTP ${resp.status})`, isError: true };
+      }
+      return normalizeToolResult(parsed);
     }
   }
 
   const lifecycle = new BrowserLifecycle(config);
   try {
-    return await dispatchToolCall(lifecycle, toolName, args);
+    return normalizeToolResult(await dispatchToolCall(lifecycle, toolName, args));
   } finally {
     await lifecycle.shutdown();
   }
@@ -340,8 +370,22 @@ export async function runCli(argv: string[]): Promise<number> {
       process.stderr.write("Usage: rawcdp act '<json steps array or act object>'\n");
       return 1;
     }
-    const obj = JSON.parse(raw);
-    const args: Record<string, unknown> = Array.isArray(obj) ? { steps: obj } : obj;
+    let obj: unknown;
+    try {
+      obj = JSON.parse(raw);
+    } catch (err) {
+      process.stderr.write(
+        `Invalid JSON for act steps: ${err instanceof Error ? err.message : String(err)}\n`
+      );
+      return 1;
+    }
+    if (!obj || typeof obj !== "object") {
+      process.stderr.write("act expects a JSON steps array or act object.\n");
+      return 1;
+    }
+    const args: Record<string, unknown> = Array.isArray(obj)
+      ? { steps: obj }
+      : (obj as Record<string, unknown>);
     if (strFlag(parsed.flags, "tab")) args.tab_id = strFlag(parsed.flags, "tab");
     if (strFlag(parsed.flags, "return")) args.return = strFlag(parsed.flags, "return");
     res = await callDaemonOrLocal(config, "browser_act", args, standalone);

@@ -679,10 +679,17 @@ ${text}`.slice(0,maxChars)}async function captureScreenshot(tab,opts={}){let qua
       const picked = matches[wantIndex];
       if (!picked) return null;
       return { cssPath: cssPath(picked.el), role: picked.role, name: picked.name };
-    })()`);if(liveMatch)return{label:`${liveMatch.role} "${liveMatch.name}"`,frameIndex:0,session:tab.session,isolated:tab.isolated,cssPath:liveMatch.cssPath};if(opts.allowRefresh!==!1){let{snapshot}=await extractPageSnapshot(tab,{scope:"full"}),hits=snapshot.elements.filter((el)=>matchesLocator(el,target));if(needle){let rank=(el)=>{let names=[el.name,el.label??""].map((value)=>value.trim().toLowerCase());return names.includes(needle)?2:names.some((value)=>word.test(value))?1:0};hits.sort((a,b)=>rank(b)-rank(a))}let picked=hits[target.index??0];if(picked){let handles=getFrameHandles(tab,picked.frameIndex);return{label:`${picked.ref} ${picked.role} "${picked.name}"`,frameIndex:picked.frameIndex,session:handles.session,isolated:handles.isolated,cssPath:picked.cssPath,backendNodeId:picked.backendNodeId,ref:picked.ref,element:picked}}}throw Error(`Could not locate target matching ${JSON.stringify(target)}`)}var init_resolver=__esm(()=>{init_extractor()});function sleep2(ms){return new Promise((r)=>setTimeout(r,ms))}async function ensureActionable(tab,target,opts={}){let timeoutMs=opts.timeoutMs??5000,checkOcclusion=opts.checkOcclusion??!0,requireEditable=opts.requireEditable??!1,deadline=Date.now()+timeoutMs,lastError="Element not found";while(Date.now()<deadline){let resolved;try{resolved=opts.resolved??await resolveTarget(tab,target,{allowRefresh:!0})}catch(err){lastError=err instanceof Error?err.message:String(err),await sleep2(80);continue}if(!resolved.cssPath&&resolved.backendNodeId){try{await resolved.session.send("DOM.scrollIntoViewIfNeeded",{backendNodeId:resolved.backendNodeId},3000).catch(()=>{});let q=(await resolved.session.send("DOM.getBoxModel",{backendNodeId:resolved.backendNodeId},3000)).model?.content;if(q&&q.length>=8){let x=Math.min(q[0],q[2],q[4],q[6]),y=Math.min(q[1],q[3],q[5],q[7]),width=Math.max(q[0],q[2],q[4],q[6])-x,height=Math.max(q[1],q[3],q[5],q[7])-y;if(width>=2&&height>=2){let box={x,y,width,height},pt=jitterPointInRect(box);return{resolved,box,x:pt.x,y:pt.y}}}lastError=`Element ${resolved.label} has zero bounding box`}catch(err){lastError=err instanceof Error?err.message:String(err)}await sleep2(60);continue}if(!resolved.cssPath)throw Error(`Resolved target ${resolved.label} has neither cssPath nor backendNodeId`);let gate=await resolved.isolated.evaluate(`new Promise((resolve) => {
+    })()`);if(liveMatch)return{label:`${liveMatch.role} "${liveMatch.name}"`,frameIndex:0,session:tab.session,isolated:tab.isolated,cssPath:liveMatch.cssPath};if(opts.allowRefresh!==!1){let{snapshot}=await extractPageSnapshot(tab,{scope:"full"}),hits=snapshot.elements.filter((el)=>matchesLocator(el,target));if(needle){let rank=(el)=>{let names=[el.name,el.label??""].map((value)=>value.trim().toLowerCase());return names.includes(needle)?2:names.some((value)=>word.test(value))?1:0};hits.sort((a,b)=>rank(b)-rank(a))}let picked=hits[target.index??0];if(picked){let handles=getFrameHandles(tab,picked.frameIndex);return{label:`${picked.ref} ${picked.role} "${picked.name}"`,frameIndex:picked.frameIndex,session:handles.session,isolated:handles.isolated,cssPath:picked.cssPath,backendNodeId:picked.backendNodeId,ref:picked.ref,element:picked}}}throw Error(`Could not locate target matching ${JSON.stringify(target)}`)}var init_resolver=__esm(()=>{init_extractor()});function sleep2(ms){return new Promise((r)=>setTimeout(r,ms))}function normalizeText(s){return(s??"").replace(/\s+/g," ").trim().toLowerCase()}function isSnapshotRef(target){return typeof target==="string"&&target.trim().startsWith("@")}function buildResolvedFromElement(tab,el){if(el.frameIndex===0)return{label:`${el.ref} ${el.role} "${el.name}"`,frameIndex:0,session:tab.session,isolated:tab.isolated,cssPath:el.cssPath,backendNodeId:el.backendNodeId,ref:el.ref,element:el};let child=tab.getChildFrame(el.frameIndex);if(!child)throw Error(`Frame @f${el.frameIndex} is no longer attached`);return{label:`${el.ref} ${el.role} "${el.name}"`,frameIndex:el.frameIndex,session:child.session,isolated:child.isolated,cssPath:el.cssPath,backendNodeId:el.backendNodeId,ref:el.ref,element:el}}async function reResolveDetachedElement(tab,orig){let scopes=["auto","full"],lastNear=[];for(let scope of scopes){let{snapshot}=await extractPageSnapshot(tab,{scope}),wantRole=normalizeText(orig.role),wantTag=normalizeText(orig.tag),wantName=normalizeText(orig.name),wantPlaceholder=normalizeText(orig.placeholder),wantLabel=normalizeText(orig.label),wantHref=normalizeText(orig.href),exactMatches=[],nearMatches=[];for(let el of snapshot.elements){let elRole=normalizeText(el.role),elTag=normalizeText(el.tag);if(!(wantRole?elRole===wantRole:elTag===wantTag))continue;let elName=normalizeText(el.name),elPh=normalizeText(el.placeholder),elLabel=normalizeText(el.label),matched=!1;if(wantName){if(elName===wantName)matched=!0;else if(elName&&(elName.includes(wantName)||wantName.includes(elName)))nearMatches.push(el)}else if(wantPlaceholder&&elPh===wantPlaceholder)matched=!0;else if(wantLabel&&(elLabel===wantLabel||elName===wantLabel))matched=!0;else if(orig.cssPath&&el.cssPath===orig.cssPath)matched=!0;if(!matched)continue;let score=0;if(el.frameIndex===orig.frameIndex)score+=8;if(elTag===wantTag)score+=4;if(wantHref&&normalizeText(el.href)===wantHref)score+=4;if(wantPlaceholder&&elPh===wantPlaceholder)score+=3;if(orig.type&&el.type===orig.type)score+=2;if(orig.cssPath&&el.cssPath===orig.cssPath)score+=6;exactMatches.push({el,score})}if(exactMatches.length===1)return{status:"resolved",resolved:buildResolvedFromElement(tab,exactMatches[0].el)};if(exactMatches.length>1){exactMatches.sort((a,b)=>b.score-a.score);let topScore=exactMatches[0].score,topGroup=exactMatches.filter((m)=>m.score===topScore);if(topGroup.length===1)return{status:"resolved",resolved:buildResolvedFromElement(tab,topGroup[0].el)};return{status:"ambiguous",candidates:topGroup.slice(0,5).map((m)=>m.el)}}if(nearMatches.length>0)lastNear=nearMatches.slice(0,3)}return{status:"missing",nearMatches:lastNear}}function formatBlockerTagSelector(b){let tag=b.tag||"element",idPart=b.id?`#${b.id}`:"",classPart=b.classes&&b.classes.length>0?`.${b.classes.slice(0,3).join(".")}`:"",rolePart=b.role&&b.role.toLowerCase()!==tag.toLowerCase()?` role="${b.role}"`:"";return`<${tag}${idPart}${classPart}${rolePart}>`}function findMatchingRef(tab,frameIndex,targetCssPath,targetName,candidateCssPaths,candidateText,candidateRole){let targetNormName=normalizeText(targetName);for(let path of candidateCssPaths){if(!path)continue;for(let el of tab.refMap.values()){if(el.frameIndex!==frameIndex)continue;if(targetCssPath&&el.cssPath===targetCssPath)continue;if(el.cssPath===path)return el}}let blockerNormText=normalizeText(candidateText);if(!blockerNormText||blockerNormText.length<2)return;if(targetNormName&&(blockerNormText===targetNormName||blockerNormText.includes(targetNormName)||targetNormName.includes(blockerNormText)))return;let nameMatches=[];for(let el of tab.refMap.values()){if(el.frameIndex!==frameIndex)continue;if(targetCssPath&&el.cssPath===targetCssPath)continue;let elName=normalizeText(el.name);if(!elName)continue;if(targetNormName&&elName===targetNormName)continue;if(elName===blockerNormText){if(!candidateRole||normalizeText(el.role)===normalizeText(candidateRole))nameMatches.push(el)}}return nameMatches.length===1?nameMatches[0]:void 0}async function buildOcclusionError(tab,resolved,b){await extractPageSnapshot(tab,{scope:"auto"}).catch(()=>{});let targetName=resolved.element?.name,blockerEl=findMatchingRef(tab,resolved.frameIndex,resolved.cssPath,targetName,[b.cssPath,b.clickableCssPath],b.clickableName||b.text,b.clickableRole||b.role),tagSpec=formatBlockerTagSelector(b),textPart=b.text?` "${b.text}"`:"",refPart=blockerEl?` [${blockerEl.ref}]`:"",dialogRefs=[],dialogSummary;if(b.dialog){let dTag=formatBlockerTagSelector(b.dialog),dLabel=b.dialog.label?` "${b.dialog.label}"`:"";dialogSummary=`${dTag}${dLabel}`;let seenRefs=new Set;for(let ctrl of b.dialog.controls){let matched=findMatchingRef(tab,resolved.frameIndex,resolved.cssPath,targetName,[ctrl.cssPath],ctrl.name,ctrl.role);if(matched&&!seenRefs.has(matched.ref))seenRefs.add(matched.ref),dialogRefs.push(`${matched.ref} ${matched.role}${matched.name?` "${matched.name}"`:""}`);else if(!matched&&ctrl.name)dialogRefs.push(`${ctrl.role} "${ctrl.name}" (${ctrl.cssPath})`);if(dialogRefs.length>=5)break}}let desc=`${tagSpec}${textPart}${refPart}`;if(b.cssPath&&!b.id)desc+=` (selector: ${b.cssPath})`;if(dialogSummary){let refsSuffix=dialogRefs.length>0?`; actionable refs: ${dialogRefs.join(", ")}`:"";desc+=` [topmost dialog: ${dialogSummary}${refsSuffix}]`}return new OcclusionError(resolved.label,desc,{blockerTag:b.tag,blockerRole:b.role||b.tag,blockerText:b.text||void 0,blockerId:b.id||void 0,blockerClasses:b.classes.length>0?b.classes:void 0,blockerSelector:b.cssPath||void 0,blockerRef:blockerEl?.ref,dialogSummary,dialogRefs:dialogRefs.length>0?dialogRefs:void 0})}function computeStickyScrollNudge(b,box){if(!box||!b.rect||!b.viewport)return 0;if(b.position!=="fixed"&&b.position!=="sticky")return 0;let vh=b.viewport.height;if(b.rect.top<=16&&b.rect.bottom<vh*0.45&&box.y<b.rect.bottom)return-(Math.ceil(b.rect.bottom-box.y)+24);if(b.rect.bottom>=vh-16&&b.rect.top>vh*0.55&&box.y+box.height>b.rect.top)return Math.ceil(box.y+box.height-b.rect.top)+24;return 0}async function ensureActionable(tab,target,opts={}){let timeoutMs=opts.timeoutMs??5000,checkOcclusion=opts.checkOcclusion??!0,requireEditable=opts.requireEditable??!1,disabledWaitMs=opts.disabledTimeoutMs??Math.min(1200,Math.max(300,Math.floor(timeoutMs*0.4))),deadline=Date.now()+timeoutMs,activeResolved=opts.resolved,originalElement=opts.resolved?.element,originalRef=opts.resolved?.ref??(isSnapshotRef(target)?target.trim():void 0),occlusionRetries=0,scrollNudgeY=0,detachRetries=0,reResolvedFromStaleRef=!1,disabledSince=null,lastError="Element not found";while(Date.now()<deadline){let resolved;try{if(resolved=activeResolved??await resolveTarget(tab,target,{allowRefresh:!0}),!originalElement&&resolved.element)originalElement=resolved.element;if(!originalRef&&resolved.ref)originalRef=resolved.ref}catch(err){lastError=err instanceof Error?err.message:String(err),await sleep2(80);continue}if(!resolved.cssPath&&resolved.backendNodeId){try{await resolved.session.send("DOM.scrollIntoViewIfNeeded",{backendNodeId:resolved.backendNodeId},3000).catch(()=>{});let q=(await resolved.session.send("DOM.getBoxModel",{backendNodeId:resolved.backendNodeId},3000)).model?.content;if(q&&q.length>=8){let x=Math.min(q[0],q[2],q[4],q[6]),y=Math.min(q[1],q[3],q[5],q[7]),width=Math.max(q[0],q[2],q[4],q[6])-x,height=Math.max(q[1],q[3],q[5],q[7])-y;if(width>=2&&height>=2){let box={x,y,width,height},pt=jitterPointInRect(box);return{resolved,box,x:pt.x,y:pt.y}}}lastError=`Element ${resolved.label} has zero bounding box`}catch(err){let msg=err instanceof Error?err.message:String(err);if(lastError=msg,/node with given id|could not find node/i.test(msg)&&originalElement&&!reResolvedFromStaleRef){activeResolved=void 0;let outcome=await reResolveDetachedElement(tab,originalElement);if(outcome.status==="resolved"&&outcome.resolved){activeResolved=outcome.resolved,reResolvedFromStaleRef=!0;continue}}}await sleep2(60);continue}if(!resolved.cssPath)throw Error(`Resolved target ${resolved.label} has neither cssPath nor backendNodeId`);let gate=await resolved.isolated.evaluate(`new Promise((resolve) => {
         const selector = ${JSON.stringify(resolved.cssPath)};
         const requireEditable = ${JSON.stringify(requireEditable)};
         const checkOcclusion = ${JSON.stringify(checkOcclusion)};
+        const scrollNudgeY = ${JSON.stringify(scrollNudgeY)};
+
+        function cleanText(raw, maxLen) {
+          if (!raw) return "";
+          const s = String(raw).replace(/\\s+/g, " ").trim();
+          return s.length > maxLen ? s.slice(0, maxLen) : s;
+        }
 
         function queryDeep(sel) {
           if (!sel.includes(" >>> ")) {
@@ -699,8 +706,243 @@ ${text}`.slice(0,maxChars)}async function captureScreenshot(tab,opts={}){let qua
           return el;
         }
 
+        function computeLocalCssPath(el, rootDoc) {
+          if (!el || el.nodeType !== 1) return "";
+          if (el.id && /^[A-Za-z_][\\w:-]*$/.test(el.id)) {
+            if (rootDoc === document && document.getElementById(el.id) === el) {
+              return "#" + CSS.escape(el.id);
+            }
+            try {
+              if (rootDoc.querySelector("#" + CSS.escape(el.id)) === el) {
+                return "#" + CSS.escape(el.id);
+              }
+            } catch {}
+          }
+          const testId = el.getAttribute("data-testid") || el.getAttribute("data-test-id");
+          if (testId) {
+            return '[data-testid="' + testId.replace(/"/g, '\\\\"') + '"]';
+          }
+          const parts = [];
+          let cur = el;
+          let depth = 0;
+          while (cur && cur.nodeType === 1 && depth < 6) {
+            let seg = cur.tagName.toLowerCase();
+            if (cur.id && /^[A-Za-z_][\\w:-]*$/.test(cur.id)) {
+              parts.unshift("#" + CSS.escape(cur.id));
+              break;
+            }
+            const parent = cur.parentElement;
+            if (parent) {
+              let idx = 1;
+              let hasNextSame = false;
+              let sib = cur.previousElementSibling;
+              while (sib) {
+                if (sib.tagName === cur.tagName) idx++;
+                sib = sib.previousElementSibling;
+              }
+              if (idx === 1) {
+                let nextSib = cur.nextElementSibling;
+                while (nextSib) {
+                  if (nextSib.tagName === cur.tagName) { hasNextSame = true; break; }
+                  nextSib = nextSib.nextElementSibling;
+                }
+              }
+              if (idx > 1 || hasNextSame) {
+                seg += ":nth-of-type(" + idx + ")";
+              }
+            }
+            parts.unshift(seg);
+            cur = parent;
+            depth++;
+          }
+          return parts.join(" > ");
+        }
+
+        function computeCssPath(el) {
+          if (!el || el.nodeType !== 1) return "";
+          const segments = [];
+          let current = el;
+          while (current) {
+            const rootNode = current.getRootNode ? current.getRootNode() : document;
+            segments.unshift(computeLocalCssPath(current, rootNode && rootNode.querySelectorAll ? rootNode : document));
+            if (rootNode && rootNode.host) {
+              current = rootNode.host;
+            } else {
+              break;
+            }
+          }
+          return segments.join(" >>> ");
+        }
+
+        function isElVisible(node) {
+          if (!node || node.nodeType !== 1) return false;
+          if (typeof node.checkVisibility === "function") {
+            try {
+              if (!node.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) return false;
+            } catch {}
+          }
+          const r = node.getBoundingClientRect();
+          return r.width >= 2 && r.height >= 2;
+        }
+
+        function inferRole(node) {
+          const explicit = node.getAttribute("role");
+          if (explicit) return explicit.toLowerCase();
+          const tag = node.tagName;
+          if (tag === "A") return "link";
+          if (tag === "BUTTON" || tag === "SUMMARY") return "button";
+          if (tag === "SELECT") return "combobox";
+          if (tag === "TEXTAREA") return "textbox";
+          if (tag === "INPUT") {
+            const t = (node.type || "text").toLowerCase();
+            if (t === "checkbox") return "checkbox";
+            if (t === "radio") return "radio";
+            if (t === "submit" || t === "button" || t === "reset") return "button";
+            if (t === "search") return "searchbox";
+            return "textbox";
+          }
+          return tag.toLowerCase();
+        }
+
+        function getShortName(node) {
+          const aria = node.getAttribute("aria-label");
+          if (aria && aria.trim()) return cleanText(aria, 70);
+          const labelledBy = node.getAttribute("aria-labelledby");
+          if (labelledBy) {
+            const txt = labelledBy.split(/\\s+/).map(id => document.getElementById(id)?.textContent || "").join(" ");
+            const cleaned = cleanText(txt, 70);
+            if (cleaned) return cleaned;
+          }
+          if (node.id) {
+            const lbl = document.querySelector('label[for="' + CSS.escape(node.id) + '"]');
+            if (lbl && lbl.textContent) {
+              const lt = cleanText(lbl.textContent, 70);
+              if (lt) return lt;
+            }
+          }
+          const title = node.getAttribute("title");
+          const txt = cleanText(node.innerText || node.textContent || "", 70);
+          return txt || cleanText(title || node.placeholder || node.name || "", 70);
+        }
+
+        function getClasses(node) {
+          if (!node || !node.classList) return [];
+          return Array.from(node.classList).filter((c) => c && c.length <= 40).slice(0, 3);
+        }
+
+        function collectValidationHints(control) {
+          const hints = [];
+          const seen = new Set();
+          const controlText = cleanText(control.innerText || control.textContent || "", 80).toLowerCase();
+          const addHint = (text) => {
+            const t = cleanText(text, 90);
+            if (!t || t.length < 2) return;
+            const low = t.toLowerCase();
+            if (low === controlText || seen.has(low)) return;
+            seen.add(low);
+            hints.push(t);
+          };
+
+          const refIds = ((control.getAttribute("aria-errormessage") || "") + " " + (control.getAttribute("aria-describedby") || "")).trim();
+          if (refIds) {
+            for (const id of refIds.split(/\\s+/)) {
+              const node = id ? document.getElementById(id) : null;
+              if (node && isElVisible(node)) addHint(node.innerText || node.textContent);
+            }
+          }
+          const ctrlTitle = control.getAttribute("title");
+          if (ctrlTitle) addHint(ctrlTitle);
+
+          const scope =
+            control.closest('form, dialog, [role="dialog"], [role="alertdialog"]') ||
+            (control.parentElement && control.parentElement.parentElement) ||
+            control.parentElement;
+
+          if (scope) {
+            const alertNodes = scope.querySelectorAll(
+              '[role="alert"], [aria-live="assertive"], [aria-live="polite"], .error, .error-message, .invalid-feedback, .field-error, [data-error]'
+            );
+            for (const n of alertNodes) {
+              if (hints.length >= 4) break;
+              if (n === control || !isElVisible(n)) continue;
+              addHint(n.innerText || n.textContent);
+            }
+
+            const fields = scope.querySelectorAll("input, textarea, select, [aria-invalid='true'], [aria-required='true']");
+            for (const f of fields) {
+              if (hints.length >= 4) break;
+              if (f === control || !isElVisible(f)) continue;
+              const fName = getShortName(f) || f.getAttribute("placeholder") || f.getAttribute("name") || f.tagName.toLowerCase();
+              const isAriaInvalid = f.getAttribute("aria-invalid") === "true";
+              const vMsg = typeof f.validationMessage === "string" ? f.validationMessage.trim() : "";
+              const isReq = Boolean(f.required) || f.getAttribute("aria-required") === "true";
+              const t = (f.type || "").toLowerCase();
+              const isUncheckedReq = isReq && (t === "checkbox" || t === "radio") && !f.checked;
+              const isEmptyReq = isReq && t !== "checkbox" && t !== "radio" && !String(f.value || "").trim();
+
+              if (isAriaInvalid) {
+                addHint('Invalid field "' + fName + '"' + (vMsg ? ": " + vMsg : ""));
+              } else if (isUncheckedReq) {
+                addHint('Required unchecked: "' + fName + '"');
+              } else if (isEmptyReq) {
+                addHint('Required empty: "' + fName + '"');
+              } else if (vMsg) {
+                addHint('"' + fName + '": ' + vMsg);
+              }
+            }
+          }
+          return hints.slice(0, 4);
+        }
+
+        function describeTopmostDialog(blockerEl) {
+          let dlg = blockerEl && typeof blockerEl.closest === "function"
+            ? blockerEl.closest('dialog[open], [role="dialog"], [role="alertdialog"]')
+            : null;
+          if (!dlg) {
+            const dialogs = Array.from(
+              document.querySelectorAll('dialog[open], [role="dialog"][aria-modal="true"], [role="alertdialog"], [role="dialog"]')
+            ).reverse();
+            dlg = dialogs.find((d) => isElVisible(d)) || null;
+          }
+          if (!dlg || !isElVisible(dlg)) return undefined;
+
+          const heading = dlg.querySelector("h1, h2, h3, [role='heading']");
+          const label =
+            cleanText(dlg.getAttribute("aria-label") || "", 70) ||
+            (heading ? cleanText(heading.innerText || heading.textContent, 70) : "") ||
+            cleanText(dlg.innerText || "", 70);
+
+          const controls = [];
+          const candidates = dlg.querySelectorAll(
+            'button, a[href], input, select, textarea, [role="button"], [role="link"], [tabindex="0"]'
+          );
+          for (const c of candidates) {
+            if (controls.length >= 6) break;
+            if (!isElVisible(c)) continue;
+            const name = getShortName(c);
+            const role = inferRole(c);
+            if (!name && c.tagName !== "INPUT" && c.tagName !== "SELECT" && c.tagName !== "TEXTAREA") continue;
+            controls.push({
+              cssPath: computeCssPath(c),
+              role,
+              name,
+            });
+          }
+
+          return {
+            tag: dlg.tagName.toLowerCase(),
+            role: dlg.getAttribute("role") || dlg.tagName.toLowerCase(),
+            id: dlg.id || "",
+            classes: getClasses(dlg),
+            label,
+            controls,
+          };
+        }
+
         const el = queryDeep(selector);
-        if (!el) return resolve({ ok: false, reason: "Element not attached in DOM" });
+        if (!el || !el.isConnected) {
+          return resolve({ ok: false, reason: "Element not attached in DOM", detached: true });
+        }
 
         if (typeof el.checkVisibility === "function") {
           try {
@@ -710,8 +952,22 @@ ${text}`.slice(0,maxChars)}async function captureScreenshot(tab,opts={}){let qua
           } catch {}
         }
 
-        if (el.disabled || el.getAttribute("aria-disabled") === "true") {
-          return resolve({ ok: false, reason: "Element is disabled" });
+        const nativeDisabled = Boolean(el.disabled) || (typeof el.matches === "function" && el.matches(":disabled"));
+        const ariaDisabled = el.getAttribute("aria-disabled") === "true";
+        if (nativeDisabled || ariaDisabled) {
+          const kind = nativeDisabled && ariaDisabled
+            ? 'disabled + aria-disabled="true"'
+            : nativeDisabled
+              ? "disabled"
+              : 'aria-disabled="true"';
+          return resolve({
+            ok: false,
+            reason: "Element is disabled",
+            disabledInfo: {
+              kind,
+              hints: collectValidationHints(el),
+            },
+          });
         }
 
         if (requireEditable && el.readOnly) {
@@ -722,13 +978,36 @@ ${text}`.slice(0,maxChars)}async function captureScreenshot(tab,opts={}){let qua
           el.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
         } catch {}
 
+        if (scrollNudgeY !== 0) {
+          try {
+            let scrolled = false;
+            let cur = el.parentElement;
+            while (cur && cur !== document.body && cur !== document.documentElement) {
+              const st = getComputedStyle(cur);
+              if ((st.overflowY === "auto" || st.overflowY === "scroll") && cur.scrollHeight > cur.clientHeight) {
+                cur.scrollTop += scrollNudgeY;
+                scrolled = true;
+                break;
+              }
+              cur = cur.parentElement;
+            }
+            if (!scrolled) window.scrollBy(0, scrollNudgeY);
+          } catch {}
+        }
+
         // 2-rAF stability check (<= 2px tolerance)
         requestAnimationFrame(() => {
+          if (!el.isConnected) {
+            return resolve({ ok: false, reason: "Element not attached in DOM", detached: true });
+          }
           const r1 = el.getBoundingClientRect();
           if (r1.width < 2 || r1.height < 2) {
             return resolve({ ok: false, reason: "Element has zero size" });
           }
           requestAnimationFrame(() => {
+            if (!el.isConnected) {
+              return resolve({ ok: false, reason: "Element not attached in DOM", detached: true });
+            }
             const r2 = el.getBoundingClientRect();
             const stable =
               Math.abs(r2.x - r1.x) <= 2 &&
@@ -776,12 +1055,9 @@ ${text}`.slice(0,maxChars)}async function captureScreenshot(tab,opts={}){let qua
               if (!topEl) return false;
               if (topEl === targetEl) return true;
               if (targetEl.contains(topEl) || topEl.contains(targetEl)) {
-                // Allow targetEl containing topEl (child span inside button)
                 if (targetEl.contains(topEl)) return true;
-                // Allow <label> wrapping an <input>
                 if (topEl.tagName === "LABEL" && topEl.contains(targetEl)) return true;
               }
-              // Shadow DOM host relationship
               let root = targetEl.getRootNode && targetEl.getRootNode();
               while (root && root.host) {
                 if (root.host === topEl) return true;
@@ -791,11 +1067,23 @@ ${text}`.slice(0,maxChars)}async function captureScreenshot(tab,opts={}){let qua
             }
 
             let blocker = null;
+            let inViewportCount = 0;
             for (const pt of candidates) {
               if (pt.x < 0 || pt.y < 0 || pt.x > window.innerWidth || pt.y > window.innerHeight) continue;
+              inViewportCount++;
               const stack = document.elementsFromPoint(pt.x, pt.y);
-              const top = stack[0];
-              if (isSameOrInside(top, el)) {
+              const top = stack[0] || null;
+              let pierced = top;
+              for (
+                let d = 0;
+                d < 6 && pierced && pierced.shadowRoot && typeof pierced.shadowRoot.elementsFromPoint === "function";
+                d++
+              ) {
+                const inner = pierced.shadowRoot.elementsFromPoint(pt.x, pt.y)[0];
+                if (!inner || inner === pierced) break;
+                pierced = inner;
+              }
+              if (isSameOrInside(pierced, el) || (pierced === top && isSameOrInside(top, el))) {
                 return resolve({
                   ok: true,
                   focusedContentEditable,
@@ -803,25 +1091,72 @@ ${text}`.slice(0,maxChars)}async function captureScreenshot(tab,opts={}){let qua
                   point: { x: Math.round(pt.x), y: Math.round(pt.y) },
                 });
               }
-              if (!blocker && top) blocker = top;
+              if (!blocker && (pierced || top)) blocker = pierced || top;
             }
 
-            const bRole = blocker ? (blocker.getAttribute("role") || blocker.tagName.toLowerCase()) : "unknown";
-            const bText = blocker ? (blocker.innerText || blocker.getAttribute("aria-label") || "").replace(/\\s+/g, " ").trim().slice(0, 70) : "";
-            const bId = blocker && blocker.id ? "#" + blocker.id : "";
+            if (inViewportCount === 0) {
+              return resolve({
+                ok: false,
+                reason: "offscreen",
+                box,
+                offscreenInfo: {
+                  x: box.x,
+                  y: box.y,
+                  width: box.width,
+                  height: box.height,
+                  vw: window.innerWidth,
+                  vh: window.innerHeight,
+                },
+              });
+            }
+
+            const bTag = blocker ? blocker.tagName.toLowerCase() : "unknown";
+            const bRole = blocker ? (blocker.getAttribute("role") || "") : "";
+            const bText = blocker
+              ? cleanText(blocker.innerText || blocker.getAttribute("aria-label") || blocker.getAttribute("title") || "", 80)
+              : "";
+            const bId = blocker && blocker.id ? blocker.id : "";
+            const bClasses = blocker ? getClasses(blocker) : [];
+            const bCssPath = blocker ? computeCssPath(blocker) : "";
+            const clickableAncestor =
+              blocker && typeof blocker.closest === "function"
+                ? blocker.closest('button, a[href], input, select, textarea, [role="button"], [role="link"], [role="menuitem"], [role="tab"]')
+                : null;
+            const bStylePos = blocker ? (getComputedStyle(blocker).position || "") : "";
+            const bRectRaw = blocker ? blocker.getBoundingClientRect() : null;
+
             return resolve({
               ok: false,
               reason: "occluded",
+              box,
               occludedBy: {
-                tag: blocker ? blocker.tagName.toLowerCase() : "unknown",
+                tag: bTag,
                 role: bRole,
+                id: bId,
+                classes: bClasses,
                 text: bText,
-                cssPath: bId || (blocker ? blocker.tagName.toLowerCase() : ""),
+                cssPath: bCssPath,
+                clickableCssPath: clickableAncestor ? computeCssPath(clickableAncestor) : undefined,
+                clickableRole: clickableAncestor ? inferRole(clickableAncestor) : undefined,
+                clickableName: clickableAncestor ? getShortName(clickableAncestor) : undefined,
+                position: bStylePos,
+                rect: bRectRaw
+                  ? {
+                      top: Math.round(bRectRaw.top),
+                      bottom: Math.round(bRectRaw.bottom),
+                      left: Math.round(bRectRaw.left),
+                      right: Math.round(bRectRaw.right),
+                      width: Math.round(bRectRaw.width),
+                      height: Math.round(bRectRaw.height),
+                    }
+                  : undefined,
+                viewport: { width: window.innerWidth, height: window.innerHeight },
+                dialog: describeTopmostDialog(blocker),
               },
             });
           });
         });
-      })`,{timeoutMs:4000});if(gate.ok&&gate.box&&gate.point){let pt=gate.box.width>16&&gate.box.height>12?{x:Math.max(gate.box.x+2,Math.min(gate.box.x+gate.box.width-2,Math.round(gate.point.x+(Math.random()-0.5)*4))),y:Math.max(gate.box.y+2,Math.min(gate.box.y+gate.box.height-2,Math.round(gate.point.y+(Math.random()-0.5)*4)))}:gate.point,frame=tab.getChildFrame(resolved.frameIndex);if(frame?.localChild){let{backendNodeId}=await frame.session.send("DOM.getFrameOwner",{frameId:frame.frameId}),{model}=await frame.session.send("DOM.getBoxModel",{backendNodeId});pt.x+=model.content[0],pt.y+=model.content[1],gate.box.x+=model.content[0],gate.box.y+=model.content[1]}return{resolved,focusedContentEditable:gate.focusedContentEditable,box:gate.box,x:pt.x,y:pt.y}}if(gate.reason==="occluded"&&gate.occludedBy){let b=gate.occludedBy,blockerRef="";for(let el of tab.refMap.values())if(b.text&&el.name&&el.name.toLowerCase().includes(b.text.toLowerCase().slice(0,25))){blockerRef=` [${el.ref}]`;break}let desc=`${b.role}${b.text?` "${b.text}"`:""}${b.cssPath?` (${b.cssPath})`:""}${blockerRef}`;throw new OcclusionError(resolved.label,desc)}if(gate.reason==="Element is disabled"||gate.reason==="Element is read-only")throw Error(`${resolved.label}: ${gate.reason}`);lastError=gate.reason??"Actionability check failed",await sleep2(55)}throw Error(`Timed out after ${timeoutMs}ms waiting for ${JSON.stringify(target)}: ${lastError}`)}var OcclusionError;var init_actionability=__esm(()=>{init_input();init_resolver();OcclusionError=class OcclusionError extends Error{targetLabel;blockerDescription;constructor(targetLabel,blockerDescription){super(`Target ${targetLabel} is occluded by ${blockerDescription}`);this.targetLabel=targetLabel;this.blockerDescription=blockerDescription;this.name="OcclusionError"}}});function elementKey(el){let base=`${el.frameIndex}|${el.role}|${el.tag}|${el.cssPath||""}|${el.href||""}|${el.placeholder||""}`;return el.cssPath?base:`${base}|${el.name.slice(0,60)}`}function formatElementLine(el){let parts=[el.ref,el.role];if(el.name)parts.push(`"${truncate(el.name,90)}"`);if(el.placeholder&&el.placeholder!==el.name)parts.push(`placeholder="${truncate(el.placeholder,50)}"`);if(el.value!==void 0&&el.value!==""&&el.type!=="password")parts.push(`val="${truncate(el.value,60)}"`);else if(el.type==="password"&&el.value)parts.push('val="***"');if(el.href)parts.push(`-> ${truncate(el.href,90)}`);let flags=[];if(el.disabled)flags.push("disabled");if(el.checked===!0)flags.push("checked");if(el.selected===!0)flags.push("selected");if(el.expanded===!0)flags.push("expanded");if(el.expanded===!1)flags.push("collapsed");if(el.required)flags.push("required");if(el.nonAriaClickable)flags.push("clickable");if(flags.length>0)parts.push(`[${flags.join(",")}]`);return parts.join(" ")}function truncate(s,max){let clean=s.replace(/\s+/g," ").trim();if(clean.length<=max)return clean;return`${clean.slice(0,max-1)}…`}function renderDigest(snap,maxChars=6000){let lines=[];if(lines.push(`# ${snap.title||"(untitled)"} | ${snap.url}`),snap.collapsedSummary.length>0)lines.push(`[collapsed: ${snap.collapsedSummary.join(", ")} — inspect(scope="full") to expand]`);if(snap.webMcpTools.length>0){let names=snap.webMcpTools.map((t)=>`${t.name}${t.description?` (${truncate(t.description,50)})`:""}`).join("; ");lines.push(`[WebMCP tools: ${names}]`)}for(let alert of snap.alerts.slice(0,5))lines.push(`! alert "${truncate(alert,140)}"`);for(let h of snap.headings.slice(0,12))lines.push(`${h.level} "${truncate(h.text,100)}"`);let charCount=lines.reduce((acc,l)=>acc+l.length+1,0),omitted=0;for(let el of snap.elements){let line=formatElementLine(el);if(charCount+line.length+1>maxChars-80){omitted++;continue}lines.push(line),charCount+=line.length+1}if(omitted>0)lines.push(`... (+${omitted} more elements truncated at max_chars=${maxChars})`);return lines.join(`
+      })`,{timeoutMs:4000});if(gate.ok&&gate.box&&gate.point){let pt=gate.box.width>16&&gate.box.height>12?{x:Math.max(gate.box.x+2,Math.min(gate.box.x+gate.box.width-2,Math.round(gate.point.x+(Math.random()-0.5)*4))),y:Math.max(gate.box.y+2,Math.min(gate.box.y+gate.box.height-2,Math.round(gate.point.y+(Math.random()-0.5)*4)))}:gate.point,frame=tab.getChildFrame(resolved.frameIndex);if(frame?.localChild){let{backendNodeId}=await frame.session.send("DOM.getFrameOwner",{frameId:frame.frameId}),{model}=await frame.session.send("DOM.getBoxModel",{backendNodeId});pt.x+=model.content[0],pt.y+=model.content[1],gate.box.x+=model.content[0],gate.box.y+=model.content[1]}return{resolved,focusedContentEditable:gate.focusedContentEditable,box:gate.box,x:pt.x,y:pt.y}}if(gate.detached||gate.reason==="Element not attached in DOM"){if(activeResolved=void 0,lastError="Element not attached in DOM",isSnapshotRef(target)&&originalElement){if(detachRetries++,detachRetries===1&&!reResolvedFromStaleRef&&Date.now()+140<deadline){activeResolved=resolved,await sleep2(140);continue}if(!reResolvedFromStaleRef){let outcome=await reResolveDetachedElement(tab,originalElement);if(outcome.status==="missing"&&Date.now()+250<deadline)await sleep2(250),outcome=await reResolveDetachedElement(tab,originalElement);if(outcome.status==="resolved"&&outcome.resolved){activeResolved=outcome.resolved,reResolvedFromStaleRef=!0,disabledSince=null,occlusionRetries=0,scrollNudgeY=0;continue}if(outcome.status==="ambiguous"&&outcome.candidates){let list=outcome.candidates.map((c)=>`${c.ref} ${c.role}${c.name?` "${c.name}"`:""}`);throw new StaleRefError(originalRef??target,`Stale ref ${originalRef??target} (${originalElement.role}${originalElement.name?` "${originalElement.name}"`:""}) detached from DOM; found ${list.length} matching candidates after refresh: ${list.join(", ")}. Call browser_inspect or use a more specific target.`,list)}let nearList=(outcome.nearMatches??[]).map((c)=>`${c.ref} ${c.role}${c.name?` "${c.name}"`:""}`),nearSuffix=nearList.length>0?` Similar elements now present: ${nearList.join(", ")}.`:"";throw new StaleRefError(originalRef??target,`Stale ref ${originalRef??target} (${originalElement.role}${originalElement.name?` "${originalElement.name}"`:""}) detached from DOM and is no longer present on the page.${nearSuffix} Call browser_inspect to refresh refs.`,nearList.length>0?nearList:void 0)}throw new StaleRefError(originalRef??target,`Stale ref ${originalRef??target} (${originalElement.role}${originalElement.name?` "${originalElement.name}"`:""}) detached again after automatic re-resolution. Call browser_inspect to refresh refs.`)}await sleep2(80);continue}if(gate.reason==="occluded"&&gate.occludedBy){if(occlusionRetries===0&&Date.now()+180<deadline){occlusionRetries++,scrollNudgeY=computeStickyScrollNudge(gate.occludedBy,gate.box),await sleep2(160);continue}throw await buildOcclusionError(tab,resolved,gate.occludedBy)}if(gate.reason==="offscreen"&&gate.offscreenInfo){let o=gate.offscreenInfo;lastError=`Element is outside viewport (rect ${o.x},${o.y} ${o.width}x${o.height} vs viewport ${o.vw}x${o.vh})`,await sleep2(120);continue}if(gate.reason==="Element is disabled"){if(disabledSince===null)disabledSince=Date.now();let waitedMs=Date.now()-disabledSince;if(waitedMs<disabledWaitMs&&Date.now()+80<deadline){await sleep2(80);continue}let kind=gate.disabledInfo?.kind??"disabled",hints=gate.disabledInfo?.hints??[],hintsSuffix=hints.length>0?`. Validation hints: ${hints.join("; ")}`:". Check prerequisite form fields or page state before retrying.";throw new DisabledElementError(resolved.label,`${resolved.label}: Element is disabled (${kind}, waited ${waitedMs}ms)${hintsSuffix}`,hints)}if(gate.reason==="Element is read-only")throw Error(`${resolved.label}: ${gate.reason}`);disabledSince=null,lastError=gate.reason??"Actionability check failed",await sleep2(55)}throw Error(`Timed out after ${timeoutMs}ms waiting for ${JSON.stringify(target)}: ${lastError}`)}var OcclusionError,StaleRefError,DisabledElementError;var init_actionability=__esm(()=>{init_input();init_extractor();init_resolver();OcclusionError=class OcclusionError extends Error{targetLabel;blockerDescription;details;constructor(targetLabel,blockerDescription,details){super(`Target ${targetLabel} is occluded by ${blockerDescription}`);this.targetLabel=targetLabel;this.blockerDescription=blockerDescription;this.details=details;this.name="OcclusionError"}};StaleRefError=class StaleRefError extends Error{ref;candidates;constructor(ref,message,candidates){super(message);this.ref=ref;this.candidates=candidates;this.name="StaleRefError"}};DisabledElementError=class DisabledElementError extends Error{targetLabel;validationHints;constructor(targetLabel,message,validationHints){super(message);this.targetLabel=targetLabel;this.validationHints=validationHints;this.name="DisabledElementError"}}});function elementKey(el){let base=`${el.frameIndex}|${el.role}|${el.tag}|${el.cssPath||""}|${el.href||""}|${el.placeholder||""}`;return el.cssPath?base:`${base}|${el.name.slice(0,60)}`}function formatElementLine(el){let parts=[el.ref,el.role];if(el.name)parts.push(`"${truncate(el.name,90)}"`);if(el.placeholder&&el.placeholder!==el.name)parts.push(`placeholder="${truncate(el.placeholder,50)}"`);if(el.value!==void 0&&el.value!==""&&el.type!=="password")parts.push(`val="${truncate(el.value,60)}"`);else if(el.type==="password"&&el.value)parts.push('val="***"');if(el.href)parts.push(`-> ${truncate(el.href,90)}`);let flags=[];if(el.disabled)flags.push("disabled");if(el.checked===!0)flags.push("checked");if(el.selected===!0)flags.push("selected");if(el.expanded===!0)flags.push("expanded");if(el.expanded===!1)flags.push("collapsed");if(el.required)flags.push("required");if(el.nonAriaClickable)flags.push("clickable");if(flags.length>0)parts.push(`[${flags.join(",")}]`);return parts.join(" ")}function truncate(s,max){let clean=s.replace(/\s+/g," ").trim();if(clean.length<=max)return clean;return`${clean.slice(0,max-1)}…`}function renderDigest(snap,maxChars=6000){let lines=[];if(lines.push(`# ${snap.title||"(untitled)"} | ${snap.url}`),snap.collapsedSummary.length>0)lines.push(`[collapsed: ${snap.collapsedSummary.join(", ")} — inspect(scope="full") to expand]`);if(snap.webMcpTools.length>0){let names=snap.webMcpTools.map((t)=>`${t.name}${t.description?` (${truncate(t.description,50)})`:""}`).join("; ");lines.push(`[WebMCP tools: ${names}]`)}for(let alert of snap.alerts.slice(0,5))lines.push(`! alert "${truncate(alert,140)}"`);for(let h of snap.headings.slice(0,12))lines.push(`${h.level} "${truncate(h.text,100)}"`);let charCount=lines.reduce((acc,l)=>acc+l.length+1,0),omitted=0;for(let el of snap.elements){let line=formatElementLine(el);if(charCount+line.length+1>maxChars-80){omitted++;continue}lines.push(line),charCount+=line.length+1}if(omitted>0)lines.push(`... (+${omitted} more elements truncated at max_chars=${maxChars})`);return lines.join(`
 `)}function renderDiff(prev,next,ctx={},maxChars=6000){if(!prev){let extras=renderExtras(ctx),body=renderDigest(next,Math.max(500,maxChars-extras.length));return extras?`${extras}
 ${body}`:body}let lines=[];if(prev.url!==next.url)lines.push(`URL: ${prev.url} -> ${next.url}`);if(prev.title!==next.title)lines.push(`TITLE: "${truncate(next.title,100)}"`);let extraText=renderExtras(ctx);if(extraText)lines.push(extraText);let prevAlerts=new Set(prev.alerts);for(let a of next.alerts)if(!prevAlerts.has(a))lines.push(`+ alert "${truncate(a,140)}"`);if(isMajorNavigation(prev.url,next.url)){let header=lines.join(`
 `),budget=Math.max(800,maxChars-header.length-4),digest=renderDigest(next,budget);return header?`${header}
@@ -881,7 +1216,7 @@ ${digest}`:digest}let prevMap=new Map,prevOrder=[];for(let el of prev.elements){
         if (el && typeof el.focus === "function") el.focus();
       })()`).catch(()=>{})}function formatCapturedNet(tab,spec,sinceMs){let entry=tab.network.latestMatching(spec.url_pattern,sinceMs);if(!entry)return`NET: No captured XHR/fetch matching /${spec.url_pattern}/`;let maxItems=spec.max_items??20,maxChars=spec.max_chars??4000,bodyStr;if(entry.json!==void 0){let out=spec.pick?projectJson(entry.json,spec.pick,maxItems):summarizeJsonShape(entry.json);bodyStr=JSON.stringify(out,null,2)}else bodyStr=entry.bodyText??"(empty body)";if(bodyStr.length>maxChars)bodyStr=`${bodyStr.slice(0,maxChars-30)}
 ... (truncated at ${maxChars} chars)`;return`NET [#${entry.index} ${entry.status} ${entry.method} ${entry.url} (${entry.durationMs}ms)]:
-${bodyStr}`}async function executeAct(lifecycle,input,mcpSessionId){if(!Array.isArray(input.steps)||input.steps.length===0)return{text:"Error: browser_act requires a non-empty steps array.",isError:!0};let tab=await lifecycle.resolveTab({tabId:input.tab_id,mcpSessionId,mode:input.mode});return tab.enqueue(async()=>{let t0=performance.now(),batchStartMs=Date.now(),redactor=new SecretRedactor,redactAll=(s)=>tab.secretRedactor.redact(redactor.redact(s)),prevSnapshot=tab.lastSnapshot,stepSummaries=[],inlineOutputs=[],capturedImage,settleMs=input.settle_ms??1500,maxChars=input.max_chars??6000;if(input.on_dialog)tab.nextDialogPolicy={action:input.on_dialog.action,promptText:input.on_dialog.prompt_text};try{for(let i=0;i<input.steps.length;i++){let step=input.steps[i],st0=performance.now();switch(step.op){case"goto":{let safeUrl=assertSafeNavigationUrl(step.url),waitUntil=step.wait_until??"load",loadPromise=waitForPageLoad(tab,waitUntil,18000),nav=await tab.session.send("Page.navigate",{url:safeUrl});if(nav.errorText)throw Error(`Navigation failed (${nav.errorText}): ${safeUrl}`);if(tab.url=safeUrl,await loadPromise,waitUntil!=="domcontentloaded")await waitForSmartSettle(tab,{maxSettleMs:Math.min(settleMs,1200)});stepSummaries.push(`goto ${safeUrl} (${Math.round(performance.now()-st0)}ms)`);break}case"back":case"forward":{let hist=await tab.session.send("Page.getNavigationHistory"),nextIdx=step.op==="back"?hist.currentIndex-1:hist.currentIndex+1,targetEntry=hist.entries[nextIdx];if(!targetEntry)throw Error(`Cannot navigate ${step.op}: no history entry`);let loadP=waitForPageLoad(tab,"load",12000);await tab.session.send("Page.navigateToHistoryEntry",{entryId:targetEntry.id}),await loadP,await waitForSmartSettle(tab,{maxSettleMs:settleMs}),stepSummaries.push(`${step.op} -> ${targetEntry.url} (${Math.round(performance.now()-st0)}ms)`);break}case"reload":{let loadP=waitForPageLoad(tab,"load",15000);await tab.session.send("Page.reload",{ignoreCache:Boolean(step.ignore_cache)}),await loadP,await waitForSmartSettle(tab,{maxSettleMs:settleMs}),stepSummaries.push(`reload (${Math.round(performance.now()-st0)}ms)`);break}case"dblclick":case"click":{let act=await ensureActionable(tab,step.target);await dispatchClick(act.resolved.session,act.x,act.y,{button:step.button,double:step.op==="dblclick"||step.double}),await waitForSmartSettle(tab,{maxSettleMs:settleMs}),stepSummaries.push(`${step.op} ${act.resolved.label} (${Math.round(performance.now()-st0)}ms)`);break}case"dblclick_xy":case"click_xy":{await dispatchClick(tab.session,step.x,step.y,{button:step.button,double:step.op==="dblclick_xy"||step.double}),await waitForSmartSettle(tab,{maxSettleMs:settleMs}),stepSummaries.push(`${step.op}(${step.x},${step.y}) (${Math.round(performance.now()-st0)}ms)`);break}case"hover":{let act=await ensureActionable(tab,step.target);await dispatchHover(act.resolved.session,act.x,act.y),await sleep4(80),stepSummaries.push(`hover ${act.resolved.label} (${Math.round(performance.now()-st0)}ms)`);break}case"drag":{let fromPt=Array.isArray(step.from)?{x:step.from[0],y:step.from[1],session:tab.session}:await ensureActionable(tab,step.from).then((a)=>({x:a.x,y:a.y,session:a.resolved.session})),toPt=Array.isArray(step.to)?{x:step.to[0],y:step.to[1]}:await ensureActionable(tab,step.to,{checkOcclusion:!1}).then((a)=>({x:a.x,y:a.y}));await dispatchDrag(fromPt.session,fromPt,toPt,step.steps??10),await waitForSmartSettle(tab,{maxSettleMs:settleMs}),stepSummaries.push(`drag (${fromPt.x},${fromPt.y})->(${toPt.x},${toPt.y}) (${Math.round(performance.now()-st0)}ms)`);break}case"type":{let act=await ensureActionable(tab,step.target,{requireEditable:!0});if(step.clear!==!1||!act.focusedContentEditable)await dispatchClick(act.resolved.session,act.x,act.y),await focusResolvedElement(tab,act.resolved.cssPath,act.resolved.backendNodeId,act.resolved.session,act.resolved.isolated);if(step.clear!==!1)await clearFocusedInput(act.resolved.session);if(await dispatchTypeText(act.resolved.session,step.text,{keystrokes:step.keystrokes}),step.submit)await dispatchKeyPress(act.resolved.session,"Enter");await waitForSmartSettle(tab,{maxSettleMs:settleMs}),stepSummaries.push(`type ${act.resolved.label} (${Math.round(performance.now()-st0)}ms)`);break}case"type_secret":{let secretVal=readSandboxedSecretFile(step.secret_file,lifecycle.config.secretDirs);redactor.add(secretVal),tab.secretRedactor.add(secretVal);let secretLen=secretVal.length,act=await ensureActionable(tab,step.target,{requireEditable:!0});if(await dispatchClick(act.resolved.session,act.x,act.y),await focusResolvedElement(tab,act.resolved.cssPath,act.resolved.backendNodeId,act.resolved.session,act.resolved.isolated),step.clear!==!1)await clearFocusedInput(act.resolved.session);if(await dispatchTypeText(act.resolved.session,secretVal,{keystrokes:step.keystrokes??!0}),step.submit)await dispatchKeyPress(act.resolved.session,"Enter");await waitForSmartSettle(tab,{maxSettleMs:settleMs}),stepSummaries.push(`type_secret(len=${secretLen}) ${act.resolved.label} (${Math.round(performance.now()-st0)}ms)`);break}case"press":{await dispatchKeyPress(tab.session,step.key),await waitForSmartSettle(tab,{maxSettleMs:settleMs}),stepSummaries.push(`press ${step.key} (${Math.round(performance.now()-st0)}ms)`);break}case"select":{let act=await ensureActionable(tab,step.target,{checkOcclusion:!1});if(!act.resolved.cssPath)throw Error(`select requires CSS-addressable <select> element: ${act.resolved.label}`);let chosen=await act.resolved.isolated.evaluate(`(() => {
+${bodyStr}`}function formatTargetSpec(target){if(typeof target==="string")return target;if(target.css)return`css(${target.css})`;let parts=[];if(target.role)parts.push(target.role);if(target.name)parts.push(`"${target.name}"`);if(target.placeholder)parts.push(`placeholder="${target.placeholder}"`);if(target.label)parts.push(`label="${target.label}"`);if(target.text)parts.push(`text="${target.text}"`);if(target.index!==void 0)parts.push(`#${target.index}`);return parts.length>0?parts.join(" "):JSON.stringify(target)}function describeActStep(step){switch(step.op){case"goto":return`goto ${step.url}`;case"click":case"dblclick":case"hover":case"type":case"type_secret":case"select":case"upload":return`${step.op} ${formatTargetSpec(step.target)}`;case"click_xy":case"dblclick_xy":return`${step.op}(${step.x},${step.y})`;case"drag":return`drag ${Array.isArray(step.from)?`(${step.from[0]},${step.from[1]})`:formatTargetSpec(step.from)} -> ${Array.isArray(step.to)?`(${step.to[0]},${step.to[1]})`:formatTargetSpec(step.to)}`;case"press":return`press ${step.key}`;case"scroll":return`scroll ${step.direction??"down"}`;case"wait":return`wait${step.text?` text="${step.text}"`:step.selector?` selector="${step.selector}"`:step.url_contains?` url="${step.url_contains}"`:step.ms!==void 0?` ${step.ms}ms`:""}`;case"wait_net":case"capture_net":return`${step.op} /${step.url_pattern}/`;case"wait_download":return`wait_download${step.filename_pattern?` /${step.filename_pattern}/`:""}`;case"extract":return`extract ${step.selector??step.mode??"text"}`;case"eval":return"eval";default:return step.op}}async function executeAct(lifecycle,input,mcpSessionId){if(!Array.isArray(input.steps)||input.steps.length===0)return{text:"Error: browser_act requires a non-empty steps array.",isError:!0};let tab=await lifecycle.resolveTab({tabId:input.tab_id,mcpSessionId,mode:input.mode});return tab.enqueue(async()=>{let t0=performance.now(),batchStartMs=Date.now(),redactor=new SecretRedactor,redactAll=(s)=>tab.secretRedactor.redact(redactor.redact(s)),prevSnapshot=tab.lastSnapshot,stepSummaries=[],inlineOutputs=[],capturedImage,settleMs=input.settle_ms??1500,maxChars=input.max_chars??6000;if(input.on_dialog)tab.nextDialogPolicy={action:input.on_dialog.action,promptText:input.on_dialog.prompt_text};let currentStepDesc="";try{for(let i=0;i<input.steps.length;i++){let step=input.steps[i];currentStepDesc=describeActStep(step);let st0=performance.now();switch(step.op){case"goto":{let safeUrl=assertSafeNavigationUrl(step.url),waitUntil=step.wait_until??"load",loadPromise=waitForPageLoad(tab,waitUntil,18000),nav=await tab.session.send("Page.navigate",{url:safeUrl});if(nav.errorText)throw Error(`Navigation failed (${nav.errorText}): ${safeUrl}`);if(tab.url=safeUrl,await loadPromise,waitUntil!=="domcontentloaded")await waitForSmartSettle(tab,{maxSettleMs:Math.min(settleMs,1200)});stepSummaries.push(`goto ${safeUrl} (${Math.round(performance.now()-st0)}ms)`);break}case"back":case"forward":{let hist=await tab.session.send("Page.getNavigationHistory"),nextIdx=step.op==="back"?hist.currentIndex-1:hist.currentIndex+1,targetEntry=hist.entries[nextIdx];if(!targetEntry)throw Error(`Cannot navigate ${step.op}: no history entry`);let loadP=waitForPageLoad(tab,"load",12000);await tab.session.send("Page.navigateToHistoryEntry",{entryId:targetEntry.id}),await loadP,await waitForSmartSettle(tab,{maxSettleMs:settleMs}),stepSummaries.push(`${step.op} -> ${targetEntry.url} (${Math.round(performance.now()-st0)}ms)`);break}case"reload":{let loadP=waitForPageLoad(tab,"load",15000);await tab.session.send("Page.reload",{ignoreCache:Boolean(step.ignore_cache)}),await loadP,await waitForSmartSettle(tab,{maxSettleMs:settleMs}),stepSummaries.push(`reload (${Math.round(performance.now()-st0)}ms)`);break}case"dblclick":case"click":{let act=await ensureActionable(tab,step.target);await dispatchClick(act.resolved.session,act.x,act.y,{button:step.button,double:step.op==="dblclick"||step.double}),await waitForSmartSettle(tab,{maxSettleMs:settleMs}),stepSummaries.push(`${step.op} ${act.resolved.label} (${Math.round(performance.now()-st0)}ms)`);break}case"dblclick_xy":case"click_xy":{await dispatchClick(tab.session,step.x,step.y,{button:step.button,double:step.op==="dblclick_xy"||step.double}),await waitForSmartSettle(tab,{maxSettleMs:settleMs}),stepSummaries.push(`${step.op}(${step.x},${step.y}) (${Math.round(performance.now()-st0)}ms)`);break}case"hover":{let act=await ensureActionable(tab,step.target);await dispatchHover(act.resolved.session,act.x,act.y),await sleep4(80),stepSummaries.push(`hover ${act.resolved.label} (${Math.round(performance.now()-st0)}ms)`);break}case"drag":{let fromPt=Array.isArray(step.from)?{x:step.from[0],y:step.from[1],session:tab.session}:await ensureActionable(tab,step.from).then((a)=>({x:a.x,y:a.y,session:a.resolved.session})),toPt=Array.isArray(step.to)?{x:step.to[0],y:step.to[1]}:await ensureActionable(tab,step.to,{checkOcclusion:!1}).then((a)=>({x:a.x,y:a.y}));await dispatchDrag(fromPt.session,fromPt,toPt,step.steps??10),await waitForSmartSettle(tab,{maxSettleMs:settleMs}),stepSummaries.push(`drag (${fromPt.x},${fromPt.y})->(${toPt.x},${toPt.y}) (${Math.round(performance.now()-st0)}ms)`);break}case"type":{let act=await ensureActionable(tab,step.target,{requireEditable:!0});if(step.clear!==!1||!act.focusedContentEditable)await dispatchClick(act.resolved.session,act.x,act.y),await focusResolvedElement(tab,act.resolved.cssPath,act.resolved.backendNodeId,act.resolved.session,act.resolved.isolated);if(step.clear!==!1)await clearFocusedInput(act.resolved.session);if(await dispatchTypeText(act.resolved.session,step.text,{keystrokes:step.keystrokes}),step.submit)await dispatchKeyPress(act.resolved.session,"Enter");await waitForSmartSettle(tab,{maxSettleMs:settleMs}),stepSummaries.push(`type ${act.resolved.label} (${Math.round(performance.now()-st0)}ms)`);break}case"type_secret":{let secretVal=readSandboxedSecretFile(step.secret_file,lifecycle.config.secretDirs);redactor.add(secretVal),tab.secretRedactor.add(secretVal);let secretLen=secretVal.length,act=await ensureActionable(tab,step.target,{requireEditable:!0});if(await dispatchClick(act.resolved.session,act.x,act.y),await focusResolvedElement(tab,act.resolved.cssPath,act.resolved.backendNodeId,act.resolved.session,act.resolved.isolated),step.clear!==!1)await clearFocusedInput(act.resolved.session);if(await dispatchTypeText(act.resolved.session,secretVal,{keystrokes:step.keystrokes??!0}),step.submit)await dispatchKeyPress(act.resolved.session,"Enter");await waitForSmartSettle(tab,{maxSettleMs:settleMs}),stepSummaries.push(`type_secret(len=${secretLen}) ${act.resolved.label} (${Math.round(performance.now()-st0)}ms)`);break}case"press":{await dispatchKeyPress(tab.session,step.key),await waitForSmartSettle(tab,{maxSettleMs:settleMs}),stepSummaries.push(`press ${step.key} (${Math.round(performance.now()-st0)}ms)`);break}case"select":{let act=await ensureActionable(tab,step.target,{checkOcclusion:!1});if(!act.resolved.cssPath)throw Error(`select requires CSS-addressable <select> element: ${act.resolved.label}`);let chosen=await act.resolved.isolated.evaluate(`(() => {
                 const sel = ${JSON.stringify(act.resolved.cssPath)};
                 const wantVal = ${JSON.stringify(step.value??null)};
                 const wantLabel = ${JSON.stringify(step.label??null)};
@@ -919,8 +1254,13 @@ ${bodyStr}`}async function executeAct(lifecycle,input,mcpSessionId){if(!Array.is
 ${JSON.stringify(payload,null,2)}`),image:capturedImage}}let remainingBudget=Math.max(800,maxChars-parts.reduce((a,p)=>a+p.length+1,0));if(returnMode==="digest")parts.push(renderDigest(snapshot,remainingBudget));else parts.push(renderDiff(prevSnapshot,snapshot,{dialogs,popups,downloads:completedDls},remainingBudget))}else{if(dialogs.length>0)parts.push(dialogs.map((d)=>`DIALOG ${d}`).join(`
 `));if(popups.length>0)parts.push(popups.map((p)=>`POPUP OPENED: tab_id=${p.tabId} url=${p.url}`).join(`
 `));for(let dl of completedDls)parts.push(`DOWNLOAD COMPLETED: ${dl.path??dl.filename} (${dl.sizeBytes??0} B${dl.sha256?`, sha256:${dl.sha256}`:""})`)}return{text:redactAll(parts.join(`
-`)),image:capturedImage}}catch(err){let msg=err instanceof Error?err.message:String(err),completedPrefix=stepSummaries.length>0?`Completed before error: ${stepSummaries.join(" -> ")}
-`:"";return{text:redactAll(`${completedPrefix}ERROR: ${msg}`),isError:!0}}finally{redactor.clear()}})}async function executeInspect(lifecycle,input,mcpSessionId){let tab=await lifecycle.resolveTab({tabId:input.tab_id,mcpSessionId});return tab.enqueue(async()=>{let view=input.view??"digest",maxChars=input.max_chars??6000;if(view==="screenshot"){let shot=await captureScreenshot(tab,{annotate:input.annotate,fullPage:input.full_page});if(input.save_to){let safeOut=validateOutputPath(input.save_to,[lifecycle.config.downloadDir]);return writeFileSync2(safeOut,Buffer.from(shot.dataBase64,"base64")),{text:`Screenshot saved to ${safeOut} (${(shot.bytes/1024).toFixed(1)} KB, annotated_refs=${shot.annotatedRefs})`}}return{text:`Screenshot (${(shot.bytes/1024).toFixed(1)} KB, annotated_refs=${shot.annotatedRefs}) | ${tab.url}`,image:{dataBase64:shot.dataBase64,mimeType:shot.mimeType}}}if(view==="digest"){let{snapshot,bodySnippet}=await extractPageSnapshot(tab,{scope:input.scope??"auto"}),challenge=detectChallenge({url:snapshot.url,title:snapshot.title,frameUrls:tab.getAllFrameUrls(),bodySnippet}),digest=renderDigest(snapshot,maxChars),header=`[${snapshot.extractionMs}ms | ${snapshot.elements.length} refs | ${snapshot.frameCount} frame(s) | ${snapshot.source}]`,out=tab.secretRedactor.redact(challenge.detected?`${header}
+`)),image:capturedImage}}catch(err){let msg=err instanceof Error?err.message:String(err),totalSteps=input.steps.length,completedCount=stepSummaries.length,failedStepNum=completedCount+1,remainingCount=Math.max(0,totalSteps-failedStepNum),dialogs=tab.drainDialogs(),popups=tab.drainPopups().map((p)=>({tabId:p.tabId,url:p.url})),completedDls=lifecycle.downloads.completedSince(batchStartMs-1000).map((d)=>({path:d.path,filename:d.suggestedFilename,sizeBytes:d.sizeBytes,sha256:d.sha256})),errParts=[];if(completedCount>0)errParts.push(`PARTIAL [${completedCount}/${totalSteps} succeeded; failed at step ${failedStepNum}/${totalSteps}: ${currentStepDesc}]`),errParts.push(`Completed steps (do NOT re-run):
+${stepSummaries.map((s,idx)=>`  ${idx+1}. ${s}`).join(`
+`)}`);else if(totalSteps>1)errParts.push(`FAILED [0/${totalSteps} succeeded; failed at step 1/${totalSteps}: ${currentStepDesc}]`);if(inlineOutputs.length>0)errParts.push(inlineOutputs.join(`
+`));if(dialogs.length>0)errParts.push(dialogs.map((d)=>`DIALOG ${d}`).join(`
+`));if(popups.length>0)errParts.push(popups.map((p)=>`POPUP OPENED: tab_id=${p.tabId} url=${p.url}`).join(`
+`));for(let dl of completedDls)errParts.push(`DOWNLOAD COMPLETED: ${dl.path??dl.filename} (${dl.sizeBytes??0} B${dl.sha256?`, sha256:${dl.sha256}`:""})`);if(errParts.push(totalSteps>1?`ERROR [step ${failedStepNum}/${totalSteps}]: ${msg}`:`ERROR: ${msg}`),remainingCount>0){let nextNum=failedStepNum+1,skippedRange=nextNum===totalSteps?`${nextNum}`:`${nextNum}..${totalSteps}`;errParts.push(`Skipped steps: ${skippedRange} (${remainingCount} remaining). Resume from step ${failedStepNum}.`)}return{text:redactAll(errParts.join(`
+`)),image:capturedImage,isError:!0}}finally{redactor.clear()}})}async function executeInspect(lifecycle,input,mcpSessionId){let tab=await lifecycle.resolveTab({tabId:input.tab_id,mcpSessionId});return tab.enqueue(async()=>{let view=input.view??"digest",maxChars=input.max_chars??6000;if(view==="screenshot"){let shot=await captureScreenshot(tab,{annotate:input.annotate,fullPage:input.full_page});if(input.save_to){let safeOut=validateOutputPath(input.save_to,[lifecycle.config.downloadDir]);return writeFileSync2(safeOut,Buffer.from(shot.dataBase64,"base64")),{text:`Screenshot saved to ${safeOut} (${(shot.bytes/1024).toFixed(1)} KB, annotated_refs=${shot.annotatedRefs})`}}return{text:`Screenshot (${(shot.bytes/1024).toFixed(1)} KB, annotated_refs=${shot.annotatedRefs}) | ${tab.url}`,image:{dataBase64:shot.dataBase64,mimeType:shot.mimeType}}}if(view==="digest"){let{snapshot,bodySnippet}=await extractPageSnapshot(tab,{scope:input.scope??"auto"}),challenge=detectChallenge({url:snapshot.url,title:snapshot.title,frameUrls:tab.getAllFrameUrls(),bodySnippet}),digest=renderDigest(snapshot,maxChars),header=`[${snapshot.extractionMs}ms | ${snapshot.elements.length} refs | ${snapshot.frameCount} frame(s) | ${snapshot.source}]`,out=tab.secretRedactor.redact(challenge.detected?`${header}
 NEEDS_HUMAN (${challenge.challenge}): ${challenge.reason}
 ${digest}`:`${header}
 ${digest}`);if(input.save_to){let safeOut=validateOutputPath(input.save_to,[lifecycle.config.downloadDir]);writeFileSync2(safeOut,out,"utf8")}return{text:out}}let content=tab.secretRedactor.redact(await extractStructuredContent(tab,view,{scope:input.scope,query:input.query,maxChars}));if(input.save_to){let safeOut=validateOutputPath(input.save_to,[lifecycle.config.downloadDir]);writeFileSync2(safeOut,content,"utf8")}return{text:content}})}async function executeNet(lifecycle,input,mcpSessionId){let tab=await lifecycle.resolveTab({tabId:input.tab_id,mcpSessionId});return tab.enqueue(async()=>{let maxChars=input.max_chars??6000;if(input.action==="clear")return tab.network.clear(),{text:"Cleared captured XHR/fetch buffer for current tab."};if(input.action==="block_assets"){let mode=input.block_assets??"none";return await tab.network.setBlockAssets(mode),{text:`Asset blocking set to "${mode}" via C++ Network.setBlockedURLs.`}}if(input.action==="list"){let entries=tab.network.list(input.url_pattern);if(entries.length===0)return{text:`No captured JSON XHR/fetch requests${input.url_pattern?` matching /${input.url_pattern}/`:""} (block_assets=${tab.network.currentBlockMode}).`};return{text:entries.map((e)=>`#${e.index} ${e.status} ${e.method} ${(e.bodySize/1024).toFixed(1)}KB ${e.durationMs}ms ${e.url}`).join(`
@@ -1561,7 +1901,7 @@ GLOBAL OPTIONS:
   --standalone                Run stdio MCP in-process without connecting to shared daemon
   --enable-fetch              Expose optional Tier-0 browser_fetch tool in MCP tools/list
   --disable-helium-noise      Pass --disable-features=HeliumNoise when launching Helium
-`;async function callDaemonOrLocal(config,toolName,args,standalone=!1){if(!standalone){if(await ensureLocalDaemon(config)){let token=readExistingToken(config.tokenFile,config.token)??"",headers={"content-type":"application/json"};if(token)headers.authorization=`Bearer ${token}`;let resp=await fetch(`http://${config.host}:${config.port}/api/tool`,{method:"POST",headers,body:JSON.stringify({name:toolName,arguments:args})});if(!resp.ok){let errText=await resp.text();return{text:`Daemon HTTP ${resp.status}: ${errText}`,isError:!0}}return await resp.json()}}let lifecycle=new BrowserLifecycle(config);try{return await dispatchToolCall(lifecycle,toolName,args)}finally{await lifecycle.shutdown()}}async function callDaemonHandoff(config,method,path,body){if(!await ensureLocalDaemon(config))return{text:`ERROR: Could not reach rawcdp daemon at http://${config.host}:${config.port}. Start it with "rawcdp daemon".`,isError:!0};let token=readExistingToken(config.tokenFile,config.token)??"",headers={};if(token)headers.authorization=`Bearer ${token}`;if(body!==void 0)headers["content-type"]="application/json";let resp=await fetch(`http://${config.host}:${config.port}${path}`,{method,headers,body:body!==void 0?JSON.stringify(body):void 0}),text=await resp.text();if(!resp.ok)return{text:`Daemon HTTP ${resp.status}: ${text}`,isError:!0};try{return{text:JSON.stringify(JSON.parse(text),null,2)}}catch{return{text}}}async function runDaemonCommand(config){let lifecycle=new BrowserLifecycle(config),server=await startHttpDaemonServer(lifecycle),detected=(()=>{try{return detectBrowser(config.browser)}catch{return null}})();process.stderr.write(`rawcdp v${PACKAGE_VERSION} daemon listening on ${server.url}/mcp
+`;function normalizeToolResult(raw){if(!raw||typeof raw!=="object")return{text:String(raw??"Empty response from daemon"),isError:!0};let obj=raw,text=typeof obj.text==="string"?obj.text:typeof obj.error==="string"?`ERROR: ${obj.error}`:JSON.stringify(obj),isError=obj.isError===!0||obj.is_error===!0||obj.ok===!1||typeof obj.error==="string"&&obj.error.length>0||/^ERROR(?:\s+\[step \d+\/\d+\])?:/.test(text),image=obj.image&&typeof obj.image==="object"?obj.image:void 0;return isError?{text,image,isError:!0}:{text,image}}async function callDaemonOrLocal(config,toolName,args,standalone=!1){if(!standalone){if(await ensureLocalDaemon(config)){let token=readExistingToken(config.tokenFile,config.token)??"",headers={"content-type":"application/json"};if(token)headers.authorization=`Bearer ${token}`;let resp=await fetch(`http://${config.host}:${config.port}/api/tool`,{method:"POST",headers,body:JSON.stringify({name:toolName,arguments:args})});if(!resp.ok){let errText=await resp.text();return{text:`Daemon HTTP ${resp.status}: ${errText}`,isError:!0}}let parsed;try{parsed=await resp.json()}catch{return{text:`Daemon returned invalid JSON (HTTP ${resp.status})`,isError:!0}}return normalizeToolResult(parsed)}}let lifecycle=new BrowserLifecycle(config);try{return normalizeToolResult(await dispatchToolCall(lifecycle,toolName,args))}finally{await lifecycle.shutdown()}}async function callDaemonHandoff(config,method,path,body){if(!await ensureLocalDaemon(config))return{text:`ERROR: Could not reach rawcdp daemon at http://${config.host}:${config.port}. Start it with "rawcdp daemon".`,isError:!0};let token=readExistingToken(config.tokenFile,config.token)??"",headers={};if(token)headers.authorization=`Bearer ${token}`;if(body!==void 0)headers["content-type"]="application/json";let resp=await fetch(`http://${config.host}:${config.port}${path}`,{method,headers,body:body!==void 0?JSON.stringify(body):void 0}),text=await resp.text();if(!resp.ok)return{text:`Daemon HTTP ${resp.status}: ${text}`,isError:!0};try{return{text:JSON.stringify(JSON.parse(text),null,2)}}catch{return{text}}}async function runDaemonCommand(config){let lifecycle=new BrowserLifecycle(config),server=await startHttpDaemonServer(lifecycle),detected=(()=>{try{return detectBrowser(config.browser)}catch{return null}})();process.stderr.write(`rawcdp v${PACKAGE_VERSION} daemon listening on ${server.url}/mcp
   browser:   ${detected?`${detected.name} (${detected.path})`:config.browser}
   mode:      ${config.mode} | transport: ${config.cdpUrl?`ws-attach (${config.cdpUrl})`:config.transport}
   profile:   ${config.userDataDir}
@@ -1572,7 +1912,9 @@ rawcdp shutting down (${signal})...
 `),await server.stop().catch(()=>{}),await lifecycle.shutdown().catch(()=>{}),process.exit(0)};process.on("SIGINT",()=>void shutdown("SIGINT")),process.on("SIGTERM",()=>void shutdown("SIGTERM")),await new Promise(()=>{})}async function runDoctorCommand(config){let browsers=detectAllBrowsers(),daemonUp=await isDaemonReachable(config.host,config.port,250),tokenExists=existsSync7(config.tokenFile),runtimeName=typeof Bun<"u"?`Bun ${Bun.version}`:`Node ${process.version}`,report={version:PACKAGE_VERSION,runtime:runtimeName,platform:platform8(),display:{guiAvailable:hasGuiDisplay(),wayland:Boolean(process.env.WAYLAND_DISPLAY),x11:Boolean(process.env.DISPLAY),defaultMode:config.mode},browsersDetected:browsers,selectedBrowser:browsers[0]??null,daemon:{url:`http://${config.host}:${config.port}/mcp`,reachable:daemonUp,tokenFile:config.tokenFile,tokenPresent:tokenExists},defaults:{transport:config.transport,userDataDir:config.userDataDir,downloadDir:config.downloadDir,idleTimeoutSec:config.idleTimeoutSec,secretAllowlistDirs:config.secretDirs}};process.stdout.write(`${JSON.stringify(report,null,2)}
 `)}async function runCli(argv){let parsed=parseCliArgs(argv);if(parsed.flags.version)return process.stdout.write(`${PACKAGE_VERSION}
 `),0;let cmd=parsed.command||(!process.stdin.isTTY&&!parsed.flags.help?"mcp":"");if(parsed.flags.help||!cmd||cmd==="help")return process.stdout.write(HELP_TEXT),0;let overrides=configOverridesFromFlags(parsed.flags),standalone=Boolean(parsed.flags.standalone);if(cmd==="daemon"){let config=resolveConfig(overrides,!0);return await runDaemonCommand(config),0}if(cmd==="mcp"){let config=resolveConfig(overrides,!1);return await runStdioMcp(config,{standalone}),0}let config=resolveConfig(overrides,!1);if(cmd==="doctor")return await runDoctorCommand(config),0;let res;if(cmd==="act"){let raw=parsed.positionals[0];if(!raw)return process.stderr.write(`Usage: rawcdp act '<json steps array or act object>'
-`),1;let obj=JSON.parse(raw),args=Array.isArray(obj)?{steps:obj}:obj;if(strFlag(parsed.flags,"tab"))args.tab_id=strFlag(parsed.flags,"tab");if(strFlag(parsed.flags,"return"))args.return=strFlag(parsed.flags,"return");res=await callDaemonOrLocal(config,"browser_act",args,standalone)}else if(cmd==="goto"){let url=parsed.positionals[0];if(!url)return process.stderr.write(`Usage: rawcdp goto <url>
+`),1;let obj;try{obj=JSON.parse(raw)}catch(err){return process.stderr.write(`Invalid JSON for act steps: ${err instanceof Error?err.message:String(err)}
+`),1}if(!obj||typeof obj!=="object")return process.stderr.write(`act expects a JSON steps array or act object.
+`),1;let args=Array.isArray(obj)?{steps:obj}:obj;if(strFlag(parsed.flags,"tab"))args.tab_id=strFlag(parsed.flags,"tab");if(strFlag(parsed.flags,"return"))args.return=strFlag(parsed.flags,"return");res=await callDaemonOrLocal(config,"browser_act",args,standalone)}else if(cmd==="goto"){let url=parsed.positionals[0];if(!url)return process.stderr.write(`Usage: rawcdp goto <url>
 `),1;res=await callDaemonOrLocal(config,"browser_act",{tab_id:strFlag(parsed.flags,"tab"),steps:[{op:"goto",url}],return:strFlag(parsed.flags,"return")??"digest"},standalone)}else if(cmd==="click"){let target=parsed.positionals[0];if(!target)return process.stderr.write(`Usage: rawcdp click <@eN|selector>
 `),1;res=await callDaemonOrLocal(config,"browser_act",{tab_id:strFlag(parsed.flags,"tab"),steps:[{op:"click",target}],return:strFlag(parsed.flags,"return")??"diff"},standalone)}else if(cmd==="type"){let target=parsed.positionals[0],text=parsed.positionals.slice(1).join(" ");if(!target||!text)return process.stderr.write(`Usage: rawcdp type <@eN|selector> <text> [--submit]
 `),1;res=await callDaemonOrLocal(config,"browser_act",{tab_id:strFlag(parsed.flags,"tab"),steps:[{op:"type",target,text,submit:Boolean(parsed.flags.submit)}],return:strFlag(parsed.flags,"return")??"diff"},standalone)}else if(cmd==="inspect")res=await callDaemonOrLocal(config,"browser_inspect",{tab_id:strFlag(parsed.flags,"tab"),view:strFlag(parsed.flags,"view")??"digest",scope:strFlag(parsed.flags,"scope")??"auto",query:strFlag(parsed.flags,"query"),annotate:Boolean(parsed.flags.annotate),full_page:Boolean(parsed.flags["full-page"]),max_chars:numFlag(parsed.flags,"max-chars"),save_to:strFlag(parsed.flags,"save-to")},standalone);else if(cmd==="net"){let sub=parsed.positionals[0]??"list",action=sub==="block"?"block_assets":sub;res=await callDaemonOrLocal(config,"browser_net",{tab_id:strFlag(parsed.flags,"tab"),action,url_pattern:strFlag(parsed.flags,"url"),index:numFlag(parsed.flags,"index"),pick:strFlag(parsed.flags,"pick"),block_assets:strFlag(parsed.flags,"block-mode")??parsed.positionals[1],save_to:strFlag(parsed.flags,"save-to")},standalone)}else if(cmd==="tabs"){let sub=parsed.positionals[0]??"list",args={action:sub};if(sub==="open")args.url=parsed.positionals[1];if(sub==="focus"||sub==="close")args.tab_id=parsed.positionals[1];if(sub==="fanout")args.urls=parsed.positionals.slice(1),args.extract=strFlag(parsed.flags,"extract")??"text",args.block_assets=strFlag(parsed.flags,"block-assets"),args.concurrency=numFlag(parsed.flags,"concurrency");res=await callDaemonOrLocal(config,"browser_tabs",args,standalone)}else if(cmd==="session"){let sub=parsed.positionals[0]??"status";res=await callDaemonOrLocal(config,"browser_session",{action:sub==="handoff"?"handoff_gui":sub,mode:strFlag(parsed.flags,"mode"),domain:strFlag(parsed.flags,"domain"),tab_id:strFlag(parsed.flags,"tab"),idle_timeout_sec:numFlag(parsed.flags,"idle-timeout"),reason:strFlag(parsed.flags,"reason"),timeout_sec:numFlag(parsed.flags,"timeout"),wait_sec:numFlag(parsed.flags,"wait")},standalone)}else if(cmd==="handoff"){let sub=parsed.positionals[0]??"list";if(sub==="list"){let qs=parsed.flags.all?"?all=1":"";res=await callDaemonHandoff(config,"GET",`/handoff${qs}`)}else if(sub==="start"){let waitSec=numFlag(parsed.flags,"wait"),reason=strFlag(parsed.flags,"reason")??(parsed.positionals.slice(1).join(" ").trim()||void 0),timeoutSec=numFlag(parsed.flags,"timeout"),tabId=strFlag(parsed.flags,"tab");if(waitSec!==void 0)res=await callDaemonOrLocal(config,"browser_session",{action:"handoff_remote",tab_id:tabId,mode:strFlag(parsed.flags,"mode"),reason,timeout_sec:timeoutSec,wait_sec:waitSec},standalone);else{let body={};if(tabId)body.tab_id=tabId;if(reason)body.reason=reason;if(timeoutSec!==void 0)body.timeout_sec=timeoutSec;let quality=numFlag(parsed.flags,"quality");if(quality!==void 0)body.quality=quality;let maxWidth=numFlag(parsed.flags,"max-width");if(maxWidth!==void 0)body.max_width=maxWidth;res=await callDaemonHandoff(config,"POST","/handoff",body)}}else if(sub==="complete"){let id=parsed.positionals[1];if(!id)return process.stderr.write(`Usage: rawcdp handoff complete <handoff_id> [--status done|cancelled] [--cancel] [--note <text>]
@@ -1580,5 +1922,5 @@ rawcdp shutting down (${signal})...
 `),1}else if(cmd==="fetch"){let url=parsed.positionals[0];if(!url)return process.stderr.write(`Usage: rawcdp fetch <url> [--pick <expr>] [--format auto|json|markdown|text]
 `),1;res=await callDaemonOrLocal(config,"browser_fetch",{url,pick:strFlag(parsed.flags,"pick"),format:strFlag(parsed.flags,"format")??"auto",escalate:Boolean(parsed.flags.escalate)},standalone)}else return process.stderr.write(`Unknown command: "${cmd}". Run "rawcdp --help" for usage.
 `),1;return process.stdout.write(`${res.text}
-`),res.isError?1:0}runCli(process.argv.slice(2)).then((code)=>{if(code!==0)process.exit(code)}).catch((err)=>{process.stderr.write(`Fatal: ${err instanceof Error?err.message:String(err)}
-`),process.exit(1)});
+`),res.isError?1:0}function flushAndExit(code){process.exitCode=code;let finish=()=>process.exit(code);setTimeout(finish,250).unref(),process.stdout.write("",()=>{process.stderr.write("",finish)})}runCli(process.argv.slice(2)).then((code)=>{if(code!==0)flushAndExit(code)}).catch((err)=>{process.stderr.write(`Fatal: ${err instanceof Error?err.message:String(err)}
+`),flushAndExit(1)});

@@ -58,6 +58,58 @@ suite("Live Browser E2E (Isolated Temp Profile, Zero Runtime.enable)", () => {
       hostname: "127.0.0.1",
       fetch(req) {
         const u = new URL(req.url);
+        if (u.pathname === "/recovery") {
+          return new Response(
+            `<!doctype html><html><head><title>Recovery Lab</title>
+            <style>
+              body { margin: 0; padding: 24px; font-family: sans-serif; }
+              #transient-overlay {
+                position: fixed; left: 0; top: 0; width: 100%; height: 100%;
+                background: rgba(0,0,0,0.5); z-index: 50; display: none;
+              }
+              #modal-backdrop {
+                position: fixed; left: 0; top: 0; width: 100%; height: 100%;
+                background: rgba(0,0,0,0.4); z-index: 60; display: none;
+              }
+              #blocking-dialog {
+                position: fixed; left: 80px; top: 80px; width: 320px; padding: 16px;
+                background: #fff; border: 2px solid #222; z-index: 61; display: none;
+              }
+            </style></head><body>
+            <main>
+              <h1>Recovery Test Page</h1>
+              <button id="step-counter" onclick="this.dataset.clicks = String((Number(this.dataset.clicks || 0)) + 1); this.textContent = 'Count ' + this.dataset.clicks;">Count 0</button>
+              <button id="transient-target" onclick="this.textContent='Transient Clicked'">Transient Target</button>
+              <div id="transient-overlay">Loading Overlay</div>
+
+              <div id="rerender-zone">
+                <button id="dynamic-btn" onclick="this.textContent='Original Clicked'">Dynamic Action</button>
+              </div>
+              <button id="vanishing-btn">Vanishing Action</button>
+
+              <form id="async-form" onsubmit="event.preventDefault(); document.getElementById('async-status').textContent='Async Submitted';">
+                <input id="async-email" type="text" placeholder="Async email" oninput="setTimeout(() => { document.getElementById('async-submit').disabled = !this.value.trim(); }, 220);" />
+                <button id="async-submit" type="submit" disabled>Async Submit</button>
+                <div id="async-status"></div>
+              </form>
+
+              <form id="blocked-form">
+                <input id="req-email" type="email" placeholder="Work Email" required />
+                <div role="alert" class="error">Work email is required</div>
+                <button id="stuck-submit" type="submit" disabled>Stuck Submit</button>
+              </form>
+
+              <button id="modal-covered-btn" onclick="this.textContent='Uncovered Clicked'">Behind Modal</button>
+              <div id="modal-backdrop" class="overlay-scrim"></div>
+              <div id="blocking-dialog" role="dialog" aria-modal="true" aria-label="Cookie Consent">
+                <h2>Cookie Consent</h2>
+                <button id="dismiss-modal-btn" onclick="document.getElementById('modal-backdrop').style.display='none'; document.getElementById('blocking-dialog').style.display='none';">Dismiss Cookies</button>
+              </div>
+            </main>
+            </body></html>`,
+            { headers: { "content-type": "text/html" } }
+          );
+        }
         if (u.pathname === "/actions") {
           return new Response(`<!doctype html><body>
             <button id="partial">Repost</button>
@@ -561,4 +613,177 @@ suite("Live Browser E2E (Isolated Temp Profile, Zero Runtime.enable)", () => {
       await expectValue("verbatim-area", "a.b\tc\nd-e\nf");
     }
   }, 60_000);
+
+  test("occlusion retry clears transient overlay, persistent modal names blocker + actionable dialog ref, and CLI exits non-zero on error", async () => {
+    const recoveryUrl = `http://127.0.0.1:${mainSrv.port}/recovery`;
+    await executeAct(lifecycle, { steps: [{ op: "goto", url: recoveryUrl }], return: "none" });
+
+    // 1. Transient overlay disappears in ~100ms -> actionability retries once and succeeds!
+    const transient = await executeAct(lifecycle, {
+      steps: [
+        {
+          op: "eval",
+          js: `(() => {
+            const ov = document.getElementById("transient-overlay");
+            ov.style.display = "block";
+            setTimeout(() => { ov.style.display = "none"; }, 90);
+          })()`,
+        },
+        { op: "click", target: "#transient-target" },
+      ],
+      return: "diff",
+    });
+    expect(transient.isError).toBeUndefined();
+    expect(transient.text).toContain("Transient Clicked");
+
+    // 2. Persistent modal backdrop blocks #modal-covered-btn -> reports blocker + topmost dialog actionable @eN ref!
+    await executeAct(lifecycle, {
+      steps: [
+        {
+          op: "eval",
+          js: `(() => {
+            document.getElementById("modal-backdrop").style.display = "block";
+            document.getElementById("blocking-dialog").style.display = "block";
+          })()`,
+        },
+      ],
+      return: "none",
+    });
+
+    const occluded = await executeAct(lifecycle, {
+      steps: [{ op: "click", target: "#modal-covered-btn" }],
+      return: "diff",
+    });
+    expect(occluded.isError).toBe(true);
+    expect(occluded.text).toContain("occluded");
+    expect(occluded.text).toContain("modal-backdrop");
+    expect(occluded.text).toContain("Cookie Consent");
+    expect(occluded.text).toContain("Dismiss Cookies");
+
+    // Extract the advertised @eN ref for "Dismiss Cookies" and dismiss in 1 step!
+    const dismissRef = occluded.text.match(/(@e\d+)\s+button\s+"Dismiss Cookies"/)?.[1];
+    expect(dismissRef).toBeTruthy();
+
+    // Also verify real CLI subprocess exits non-zero when clicking an occluded button!
+    const cliFail = spawn(
+      process.execPath,
+      [
+        join(import.meta.dir, "..", "src", "main.ts"),
+        "click",
+        "#modal-covered-btn",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        String(httpServer.port),
+        "--token",
+        token,
+        "--no-auto-daemon",
+      ],
+      { stdio: ["ignore", "pipe", "pipe"] }
+    );
+    let cliOut = "";
+    cliFail.stdout.on("data", (d: Buffer) => {
+      cliOut += d.toString("utf8");
+    });
+    const cliFailCode = await new Promise<number | null>((r) => cliFail.once("exit", r));
+    expect(cliFailCode).toBe(1);
+    expect(cliOut).toContain("occluded");
+
+    // Dismiss the blocking dialog directly using the advertised @eN ref, then click the target!
+    const dismissedAndClicked = await executeAct(lifecycle, {
+      steps: [
+        { op: "click", target: dismissRef! },
+        { op: "click", target: "#modal-covered-btn" },
+      ],
+      return: "diff",
+    });
+    expect(dismissedAndClicked.isError).toBeUndefined();
+    expect(dismissedAndClicked.text).toContain("Uncovered Clicked");
+  }, 20_000);
+
+  test("detached @eN ref auto-re-resolves on DOM replacement and reports stale ref when truly removed", async () => {
+    const recoveryUrl = `http://127.0.0.1:${mainSrv.port}/recovery`;
+    await executeAct(lifecycle, { steps: [{ op: "goto", url: recoveryUrl }], return: "digest" });
+
+    const insp = await executeInspect(lifecycle, { view: "digest" });
+    const dynRef = insp.text.match(/(@e\d+)\s+button\s+"Dynamic Action"/)?.[1];
+    const vanishRef = insp.text.match(/(@e\d+)\s+button\s+"Vanishing Action"/)?.[1];
+    expect(dynRef).toBeTruthy();
+    expect(vanishRef).toBeTruthy();
+
+    // Replace #dynamic-btn with a brand-new button at a different DOM path (old #dynamic-btn detached!)
+    await executeAct(lifecycle, {
+      steps: [
+        {
+          op: "eval",
+          js: `(() => {
+            const z = document.getElementById("rerender-zone");
+            z.innerHTML = '<div><span>Spacer</span><button class="rebuilt" onclick="this.textContent=\\'Rebuilt Clicked\\'">Dynamic Action</button></div>';
+          })()`,
+        },
+      ],
+      return: "none",
+    });
+
+    // Clicking the old @eN ref should automatically re-resolve by role/name and click the rebuilt button!
+    const recovered = await executeAct(lifecycle, {
+      steps: [{ op: "click", target: dynRef! }],
+      return: "diff",
+    });
+    expect(recovered.isError).toBeUndefined();
+    expect(recovered.text).toContain("Rebuilt Clicked");
+
+    // Re-inspect to get fresh ref for Vanishing Action, then remove it completely
+    const insp2 = await executeInspect(lifecycle, { view: "digest" });
+    const vanishRef2 = insp2.text.match(/(@e\d+)\s+button\s+"Vanishing Action"/)?.[1];
+    expect(vanishRef2).toBeTruthy();
+
+    await executeAct(lifecycle, {
+      steps: [{ op: "eval", js: `document.getElementById("vanishing-btn")?.remove()` }],
+      return: "none",
+    });
+
+    const staleRes = await executeAct(lifecycle, {
+      steps: [{ op: "click", target: vanishRef2! }],
+      return: "diff",
+    });
+    expect(staleRes.isError).toBe(true);
+    expect(staleRes.text).toContain("Stale ref");
+    expect(staleRes.text).toContain("browser_inspect");
+  }, 20_000);
+
+  test("disabled control waits for async enablement, reports validation hints when stuck, and preserves batch progress", async () => {
+    const recoveryUrl = `http://127.0.0.1:${mainSrv.port}/recovery`;
+    await executeAct(lifecycle, { steps: [{ op: "goto", url: recoveryUrl }], return: "none" });
+
+    // 1. Async enablement: typing enables #async-submit after 220ms -> batch succeeds!
+    const enabledRes = await executeAct(lifecycle, {
+      steps: [
+        { op: "type", target: "#async-email", text: "alice@example.com" },
+        { op: "click", target: "#async-submit" },
+        { op: "eval", js: `document.getElementById("async-status").textContent` },
+      ],
+      return: "none",
+    });
+    expect(enabledRes.isError).toBeUndefined();
+    expect(enabledRes.text).toContain("Async Submitted");
+
+    // 2. Partial batch failure: step 1 succeeds, step 2 hits persistently disabled button, step 3 skipped!
+    const partialRes = await executeAct(lifecycle, {
+      steps: [
+        { op: "click", target: "#step-counter" },
+        { op: "click", target: "#stuck-submit" },
+        { op: "click", target: "#step-counter" },
+      ],
+      return: "diff",
+    });
+    expect(partialRes.isError).toBe(true);
+    expect(partialRes.text).toContain("PARTIAL [1/3 succeeded; failed at step 2/3");
+    expect(partialRes.text).toContain("Completed steps (do NOT re-run):");
+    expect(partialRes.text).toContain("1. click css(#step-counter)");
+    expect(partialRes.text).toContain("ERROR [step 2/3]:");
+    expect(partialRes.text).toContain("Element is disabled");
+    expect(partialRes.text).toContain("Work email is required");
+    expect(partialRes.text).toContain("Skipped steps: 3 (1 remaining). Resume from step 2.");
+  }, 20_000);
 });

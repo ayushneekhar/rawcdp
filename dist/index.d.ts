@@ -11,7 +11,7 @@ export { extractPageSnapshot, extractStructuredContent, captureScreenshot } from
 export { renderDigest, renderDiff, formatElementLine, type ExtractedElement, type PageDigestSnapshot } from "./page/diff.ts";
 export { NetworkTap, projectJson, summarizeJsonShape, type AssetBlockMode } from "./page/network.ts";
 export { readSandboxedSecretFile, validateOutputPath, assertSafeNavigationUrl, safeCompileRegex, SecretRedactor, SecretSandboxError, } from "./page/secret.ts";
-export { ensureActionable, OcclusionError } from "./page/actionability.ts";
+export { ensureActionable, OcclusionError, StaleRefError, DisabledElementError, type OcclusionDetails, } from "./page/actionability.ts";
 export { resolveTarget, type SemanticLocator, type TargetSpec } from "./page/resolver.ts";
 export { waitForSmartSettle } from "./page/settle.ts";
 export { HandoffManager, HandoffError, extractDomain, hasMaterialUrlChange, parseJpegDimensions, validateHandoffInputEvent, type HandoffStatus, type HandoffWebhookEvent, type CaptchaRect, type HandoffViewport, type HandoffSessionSummary, type HandoffFrame, type HandoffInputEvent, type HandoffWebhookPayload, type HandoffStreamListener, type HandoffStartOptions, type HandoffWaitResult, type HandoffManagerOptions, type HandoffLifecycleHost, } from "./page/handoff.ts";

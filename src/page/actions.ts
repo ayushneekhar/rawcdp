@@ -165,6 +165,56 @@ function formatCapturedNet(
   return `NET [#${entry.index} ${entry.status} ${entry.method} ${entry.url} (${entry.durationMs}ms)]:\n${bodyStr}`;
 }
 
+function formatTargetSpec(target: TargetSpec): string {
+  if (typeof target === "string") return target;
+  if (target.css) return `css(${target.css})`;
+  const parts: string[] = [];
+  if (target.role) parts.push(target.role);
+  if (target.name) parts.push(`"${target.name}"`);
+  if (target.placeholder) parts.push(`placeholder="${target.placeholder}"`);
+  if (target.label) parts.push(`label="${target.label}"`);
+  if (target.text) parts.push(`text="${target.text}"`);
+  if (target.index !== undefined) parts.push(`#${target.index}`);
+  return parts.length > 0 ? parts.join(" ") : JSON.stringify(target);
+}
+
+function describeActStep(step: ActStep): string {
+  switch (step.op) {
+    case "goto":
+      return `goto ${step.url}`;
+    case "click":
+    case "dblclick":
+    case "hover":
+    case "type":
+    case "type_secret":
+    case "select":
+    case "upload":
+      return `${step.op} ${formatTargetSpec(step.target)}`;
+    case "click_xy":
+    case "dblclick_xy":
+      return `${step.op}(${step.x},${step.y})`;
+    case "drag":
+      return `drag ${Array.isArray(step.from) ? `(${step.from[0]},${step.from[1]})` : formatTargetSpec(step.from)} -> ${Array.isArray(step.to) ? `(${step.to[0]},${step.to[1]})` : formatTargetSpec(step.to)}`;
+    case "press":
+      return `press ${step.key}`;
+    case "scroll":
+      return `scroll ${step.direction ?? "down"}`;
+    case "wait":
+      return `wait${step.text ? ` text="${step.text}"` : step.selector ? ` selector="${step.selector}"` : step.url_contains ? ` url="${step.url_contains}"` : step.ms !== undefined ? ` ${step.ms}ms` : ""}`;
+    case "wait_net":
+    case "capture_net":
+      return `${step.op} /${step.url_pattern}/`;
+    case "wait_download":
+      return `wait_download${step.filename_pattern ? ` /${step.filename_pattern}/` : ""}`;
+    case "extract":
+      return `extract ${step.selector ?? step.mode ?? "text"}`;
+    case "eval":
+      return "eval";
+    default:
+      return step.op;
+  }
+}
+
 export async function executeAct(
   lifecycle: BrowserLifecycle,
   input: BrowserActInput,
@@ -199,9 +249,12 @@ export async function executeAct(
       };
     }
 
+    let currentStepDesc = "";
+
     try {
       for (let i = 0; i < input.steps.length; i++) {
         const step = input.steps[i]!;
+        currentStepDesc = describeActStep(step);
         const st0 = performance.now();
 
         switch (step.op) {
@@ -634,10 +687,64 @@ export async function executeAct(
       };
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      const completedPrefix =
-        stepSummaries.length > 0 ? `Completed before error: ${stepSummaries.join(" -> ")}\n` : "";
+      const totalSteps = input.steps.length;
+      const completedCount = stepSummaries.length;
+      const failedStepNum = completedCount + 1;
+      const remainingCount = Math.max(0, totalSteps - failedStepNum);
+      const dialogs = tab.drainDialogs();
+      const popups = tab.drainPopups().map((p) => ({ tabId: p.tabId, url: p.url }));
+      const completedDls = lifecycle.downloads.completedSince(batchStartMs - 1000).map((d) => ({
+        path: d.path,
+        filename: d.suggestedFilename,
+        sizeBytes: d.sizeBytes,
+        sha256: d.sha256,
+      }));
+
+      const errParts: string[] = [];
+      if (completedCount > 0) {
+        errParts.push(
+          `PARTIAL [${completedCount}/${totalSteps} succeeded; failed at step ${failedStepNum}/${totalSteps}: ${currentStepDesc}]`
+        );
+        errParts.push(
+          `Completed steps (do NOT re-run):\n${stepSummaries.map((s, idx) => `  ${idx + 1}. ${s}`).join("\n")}`
+        );
+      } else if (totalSteps > 1) {
+        errParts.push(
+          `FAILED [0/${totalSteps} succeeded; failed at step 1/${totalSteps}: ${currentStepDesc}]`
+        );
+      }
+
+      if (inlineOutputs.length > 0) {
+        errParts.push(inlineOutputs.join("\n"));
+      }
+      if (dialogs.length > 0) {
+        errParts.push(dialogs.map((d) => `DIALOG ${d}`).join("\n"));
+      }
+      if (popups.length > 0) {
+        errParts.push(popups.map((p) => `POPUP OPENED: tab_id=${p.tabId} url=${p.url}`).join("\n"));
+      }
+      for (const dl of completedDls) {
+        errParts.push(
+          `DOWNLOAD COMPLETED: ${dl.path ?? dl.filename} (${dl.sizeBytes ?? 0} B${dl.sha256 ? `, sha256:${dl.sha256}` : ""})`
+        );
+      }
+
+      errParts.push(
+        totalSteps > 1
+          ? `ERROR [step ${failedStepNum}/${totalSteps}]: ${msg}`
+          : `ERROR: ${msg}`
+      );
+      if (remainingCount > 0) {
+        const nextNum = failedStepNum + 1;
+        const skippedRange = nextNum === totalSteps ? `${nextNum}` : `${nextNum}..${totalSteps}`;
+        errParts.push(
+          `Skipped steps: ${skippedRange} (${remainingCount} remaining). Resume from step ${failedStepNum}.`
+        );
+      }
+
       return {
-        text: redactAll(`${completedPrefix}ERROR: ${msg}`),
+        text: redactAll(errParts.join("\n")),
+        image: capturedImage,
         isError: true,
       };
     } finally {
